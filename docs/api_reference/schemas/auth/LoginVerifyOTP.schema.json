@@ -1,0 +1,54 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "Regno": {
+      "type": "integer",
+      "description": "Registration number"
+    },
+    "IqamaNo": {
+      "type": "string",
+      "description": "Iqama number"
+    },
+    "Token": {
+      "type": ["string", "null"],
+      "description": "JWT token for authentication"
+    },
+    "Lng": {
+      "type": "string",
+      "description": "Language code"
+    },
+    "InsuredName": {
+      "type": "string",
+      "description": "Insured name in English"
+    },
+    "InsuredNameAr": {
+      "type": "string",
+      "description": "Insured name in Arabic"
+    },
+    "LastVisited": {
+      "type": "string",
+      "description": "Last visited date"
+    },
+    "St": {
+      "type": "object",
+      "properties": {
+        "StatusCode": {
+          "type": "string",
+          "enum": ["S", "F"],
+          "description": "Status code: S=Success, F=Failed"
+        },
+        "StatusDesc": {
+          "type": "string",
+          "description": "Status description"
+        },
+        "StatusDescAr": {
+          "type": ["string", "null"],
+          "description": "Arabic status description"
+        }
+      },
+      "required": ["StatusCode", "StatusDesc"]
+    }
+  },
+  "required": ["Regno", "IqamaNo", "Token", "Lng", "InsuredName", "InsuredNameAr", "LastVisited", "St"]
+}

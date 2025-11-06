@@ -1,0 +1,119 @@
+{
+  "name": "amtpl-firebase-mcp",
+  "version": "1.0.0",
+  "description": "Firebase MCP configuration for AMTPL Flutter app",
+  "firebase": {
+    "projectId": "insurance-8ee01",
+    "projectNumber": "977362147663",
+    "storageBucket": "insurance-8ee01.firebasestorage.app",
+    "apiKey": "AIzaSyCahlFIeHr_X3oNAp0T4ylaDybC9J-fjCE",
+    "authDomain": "insurance-8ee01.firebaseapp.com",
+    "messagingSenderId": "977362147663",
+    "measurementId": "G-4V3Z7449N6"
+  },
+  "mcp": {
+    "server": {
+      "name": "firebase-mcp-server",
+      "version": "1.0.0",
+      "description": "Firebase MCP server for AMTPL project"
+    },
+    "tools": [
+      {
+        "name": "firebase_auth",
+        "description": "Firebase Authentication operations",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": ["signIn", "signUp", "signOut", "getCurrentUser", "sendPasswordReset"]
+            },
+            "email": {"type": "string"},
+            "password": {"type": "string"}
+          }
+        }
+      },
+      {
+        "name": "firebase_firestore",
+        "description": "Firestore database operations",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": ["get", "set", "update", "delete", "query", "listen"]
+            },
+            "collection": {"type": "string"},
+            "document": {"type": "string"},
+            "data": {"type": "object"}
+          }
+        }
+      },
+      {
+        "name": "firebase_storage",
+        "description": "Firebase Storage operations",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": ["upload", "download", "delete", "getMetadata", "list"]
+            },
+            "path": {"type": "string"},
+            "file": {"type": "string"}
+          }
+        }
+      },
+      {
+        "name": "firebase_analytics",
+        "description": "Firebase Analytics operations",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": ["logEvent", "setUserProperties", "setUserId"]
+            },
+            "eventName": {"type": "string"},
+            "parameters": {"type": "object"}
+          }
+        }
+      }
+    ],
+    "resources": [
+      {
+        "uri": "firebase://insurance-8ee01",
+        "name": "Firebase Project",
+        "description": "Main Firebase project for AMTPL",
+        "mimeType": "application/json"
+      },
+      {
+        "uri": "firestore://insurance-8ee01",
+        "name": "Firestore Database",
+        "description": "Firestore database for AMTPL",
+        "mimeType": "application/json"
+      },
+      {
+        "uri": "storage://insurance-8ee01.firebasestorage.app",
+        "name": "Firebase Storage",
+        "description": "Firebase Storage bucket for AMTPL",
+        "mimeType": "application/json"
+      }
+    ]
+  },
+  "platforms": {
+    "android": {
+      "packageName": "com.amtpl",
+      "appId": "1:977362147663:android:58e53496596a6d0086cd3a",
+      "googleServicesFile": "android/app/google-services.json"
+    },
+    "ios": {
+      "bundleId": "com.amtpl",
+      "appId": "1:977362147663:ios:326d7f4979d289be86cd3a",
+      "googleServiceInfoFile": "ios/Runner/GoogleService-Info.plist"
+    },
+    "web": {
+      "appId": "1:977362147663:web:2934cc461e01419986cd3a"
+    }
+  }
+}

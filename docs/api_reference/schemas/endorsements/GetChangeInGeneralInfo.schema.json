@@ -1,0 +1,116 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "St": {
+      "type": "object",
+      "properties": {
+        "StatusCode": {
+          "type": "string",
+          "enum": ["S", "F"],
+          "description": "Status code: S=Success, F=Failed"
+        },
+        "StatusDesc": {
+          "type": ["string", "null"],
+          "description": "Status description"
+        },
+        "StatusDescAr": {
+          "type": ["string", "null"],
+          "description": "Arabic status description"
+        }
+      },
+      "required": ["StatusCode"]
+    },
+    "GeneralInfo": {
+      "type": "object",
+      "properties": {
+        "PolicyNo": {
+          "type": "string",
+          "description": "Policy number"
+        },
+        "PolicyFromDate": {
+          "type": "string",
+          "description": "Policy start date"
+        },
+        "PolicyToDate": {
+          "type": "string",
+          "description": "Policy end date"
+        },
+        "Insured_Name": {
+          "type": "string",
+          "description": "Insured full name"
+        },
+        "Insured_IDNo": {
+          "type": "string",
+          "description": "Insured ID number"
+        },
+        "Insured_DOB": {
+          "type": "string",
+          "description": "Date of birth"
+        },
+        "Insured_MobileNo": {
+          "type": "string",
+          "description": "Mobile number"
+        },
+        "Insured_EmailId": {
+          "type": "string",
+          "description": "Email address"
+        },
+        "Insured_Gender": {
+          "type": "string",
+          "description": "Gender code"
+        },
+        "Insured_Nationality": {
+          "type": "integer",
+          "description": "Nationality code"
+        },
+        "IBANNumber": {
+          "type": "string",
+          "description": "IBAN number"
+        },
+        "Insured_BuildingNo": {
+          "type": "integer",
+          "description": "Building number"
+        },
+        "Insured_City": {
+          "type": "integer",
+          "description": "City code"
+        },
+        "Insured_PostalCode": {
+          "type": "integer",
+          "description": "Postal code"
+        },
+        "Insured_AdditionalCode": {
+          "type": "integer",
+          "description": "Additional code"
+        },
+        "Insured_AreaName": {
+          "type": "string",
+          "description": "Area name"
+        },
+        "Insured_UnitNo": {
+          "type": "integer",
+          "description": "Unit number"
+        },
+        "Insured_DistName": {
+          "type": "string",
+          "description": "District name"
+        },
+        "Insured_StreetName": {
+          "type": "string",
+          "description": "Street name"
+        },
+        "Insured_WorkPlace": {
+          "type": ["string", "null"],
+          "description": "Work place"
+        },
+        "IBANumber": {
+          "type": "string",
+          "description": "IBAN number (alternative)"
+        }
+      }
+    }
+  },
+  "required": ["St"]
+}
+

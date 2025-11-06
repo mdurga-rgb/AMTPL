@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "StatusCode": {
+      "type": "string",
+      "enum": ["S", "F"],
+      "description": "Status code: S=Success, F=Failed"
+    },
+    "StatusDesc": {
+      "type": "string",
+      "description": "Status description"
+    },
+    "StatusDescAr": {
+      "type": "string",
+      "description": "Arabic status description"
+    }
+  },
+  "required": ["StatusCode", "StatusDesc"]
+}
+

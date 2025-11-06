@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "977362147663",
+    "project_id": "insurance-8ee01",
+    "storage_bucket": "insurance-8ee01.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:977362147663:android:58e53496596a6d0086cd3a",
+        "android_client_info": {
+          "package_name": "com.amtpl"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCahlFIeHr_X3oNAp0T4ylaDybC9J-fjCE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:977362147663:android:d824c6c93d78e65686cd3a",
+        "android_client_info": {
+          "package_name": "com.example.amtpl"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCahlFIeHr_X3oNAp0T4ylaDybC9J-fjCE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,85 @@
+{
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "insurance-8ee01",
+          "appId": "1:977362147663:android:58e53496596a6d0086cd3a",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "insurance-8ee01",
+          "appId": "1:977362147663:ios:326d7f4979d289be86cd3a",
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "insurance-8ee01",
+          "configurations": {
+            "android": "1:977362147663:android:58e53496596a6d0086cd3a",
+            "ios": "1:977362147663:ios:326d7f4979d289be86cd3a",
+            "macos": "1:977362147663:ios:326d7f4979d289be86cd3a",
+            "web": "1:977362147663:web:2934cc461e01419986cd3a",
+            "windows": "1:977362147663:web:16cfb8a7bc8437f486cd3a"
+          }
+        }
+      }
+    }
+  },
+  "mcp": {
+    "enabled": true,
+    "projectId": "insurance-8ee01",
+    "projectNumber": "977362147663",
+    "storageBucket": "insurance-8ee01.firebasestorage.app",
+    "apiKey": "AIzaSyCahlFIeHr_X3oNAp0T4ylaDybC9J-fjCE",
+    "authDomain": "insurance-8ee01.firebaseapp.com",
+    "messagingSenderId": "977362147663",
+    "appId": "1:977362147663:android:58e53496596a6d0086cd3a",
+    "measurementId": "G-4V3Z7449N6",
+    "services": {
+      "authentication": true,
+      "firestore": true,
+      "storage": true,
+      "analytics": true,
+      "messaging": true,
+      "functions": true
+    },
+    "platforms": {
+      "android": {
+        "packageName": "com.amtpl",
+        "appId": "1:977362147663:android:58e53496596a6d0086cd3a"
+      },
+      "ios": {
+        "bundleId": "com.amtpl",
+        "appId": "1:977362147663:ios:326d7f4979d289be86cd3a"
+      },
+      "web": {
+        "appId": "1:977362147663:web:2934cc461e01419986cd3a"
+      }
+    }
+  }
+}

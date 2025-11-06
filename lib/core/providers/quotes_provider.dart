@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+import '../../models/motor_premium_response.dart';
+
+class Quote {
+  final String quotationNumber;
+  final DateTime createdAt;
+  final MotorPremiumData? premiumData;
+  final String status; // 'active', 'cancelled', 'expired'
+  final String? regNo;
+  final String? vehicleMake;
+  final String? vehicleModel;
+
+  Quote({
+    required this.quotationNumber,
+    required this.createdAt,
+    this.premiumData,
+    this.status = 'active',
+    this.regNo,
+    this.vehicleMake,
+    this.vehicleModel,
+  });
+
+  Quote copyWith({
+    String? status,
+  }) {
+    return Quote(
+      quotationNumber: quotationNumber,
+      createdAt: createdAt,
+      premiumData: premiumData,
+      status: status ?? this.status,
+      regNo: regNo,
+      vehicleMake: vehicleMake,
+      vehicleModel: vehicleModel,
+    );
+  }
+}
+
+class QuotesProvider extends ChangeNotifier {
+  final List<Quote> _quotes = [];
+
+  List<Quote> get quotes => List.unmodifiable(_quotes);
+  List<Quote> get activeQuotes => _quotes.where((q) => q.status == 'active').toList();
+
+  void addQuote(Quote quote) {
+    _quotes.insert(0, quote); // Add to beginning
+    notifyListeners();
+  }
+
+  Quote? getQuoteByNumber(String quotationNumber) {
+    try {
+      return _quotes.firstWhere((q) => q.quotationNumber == quotationNumber);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  void cancelQuote(String quotationNumber) {
+    final index = _quotes.indexWhere((q) => q.quotationNumber == quotationNumber);
+    if (index != -1) {
+      _quotes[index] = _quotes[index].copyWith(status: 'cancelled');
+      notifyListeners();
+    }
+  }
+
+  void removeQuote(String quotationNumber) {
+    _quotes.removeWhere((q) => q.quotationNumber == quotationNumber);
+    notifyListeners();
+  }
+}
+
+

@@ -1,0 +1,84 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "St": {
+      "type": "object",
+      "properties": {
+        "StatusCode": {
+          "type": "string",
+          "enum": ["S", "F"],
+          "description": "Status code: S=Success, F=Failed"
+        },
+        "StatusDesc": {
+          "type": "string",
+          "description": "Status description"
+        },
+        "StatusDescAr": {
+          "type": "string",
+          "description": "Arabic status description"
+        }
+      },
+      "required": ["StatusCode"]
+    },
+    "canDetails": {
+      "type": "object",
+      "properties": {
+        "PolicyNo": {
+          "type": "string",
+          "description": "Policy number"
+        },
+        "Insured_IDNo": {
+          "type": "integer",
+          "description": "Insured ID number"
+        },
+        "InsuredName_Eng": {
+          "type": "string",
+          "description": "Insured name in English"
+        },
+        "Insured_MobileNo": {
+          "type": "integer",
+          "description": "Mobile number"
+        },
+        "GrossAmount": {
+          "type": "number",
+          "description": "Gross premium amount"
+        },
+        "VatAmount": {
+          "type": "number",
+          "description": "VAT amount"
+        },
+        "TotalPremium": {
+          "type": "number",
+          "description": "Total premium amount"
+        },
+        "UsedDays": {
+          "type": "string",
+          "description": "Days used"
+        },
+        "Remainingdays": {
+          "type": "string",
+          "description": "Remaining days"
+        },
+        "RefundAmountExcVat": {
+          "type": "number",
+          "description": "Refund amount excluding VAT"
+        },
+        "VatOnRefundAmount": {
+          "type": "number",
+          "description": "VAT on refund amount"
+        },
+        "RefundAmount": {
+          "type": "number",
+          "description": "Total refund amount"
+        },
+        "ClaimAmount": {
+          "type": "number",
+          "description": "Claim amount"
+        }
+      }
+    }
+  },
+  "required": ["St"]
+}
+

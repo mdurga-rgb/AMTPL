@@ -1,0 +1,9 @@
+{
+  "St": {
+    "StatusCode": "F",
+    "StatusDesc": "Error converting data type nvarchar to int.",
+    "StatusDescAr": "Error converting data type nvarchar to int."
+  },
+  "MandatoryCoversInfo": [],
+  "AdditionalCoversInfo": []
+}

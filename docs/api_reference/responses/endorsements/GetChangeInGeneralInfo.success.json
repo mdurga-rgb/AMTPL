@@ -1,0 +1,30 @@
+{
+  "St": {
+    "StatusCode": "S",
+    "StatusDesc": null,
+    "StatusDescAr": null
+  },
+  "GeneralInfo": {
+    "PolicyNo": "20-PCI-2023-431058-000",
+    "PolicyFromDate": "2025-01-29",
+    "PolicyToDate": "2026-01-29",
+    "Insured_Name": "SALMAN BIN NASSER BIN HUSSAIN ALSULTAN",
+    "Insured_IDNo": "1023657495",
+    "Insured_DOB": "1962-11-28",
+    "Insured_MobileNo": "0580235141",
+    "Insured_EmailId": "gajula.suresh@amtpl.com",
+    "Insured_Gender": "1",
+    "Insured_Nationality": 90,
+    "IBANNumber": "SA7445000000051001832035",
+    "Insured_BuildingNo": 8386,
+    "Insured_City": 31981,
+    "Insured_PostalCode": 36346,
+    "Insured_AdditionalCode": 3176,
+    "Insured_AreaName": "Western Region",
+    "Insured_UnitNo": 0,
+    "Insured_DistName": "",
+    "Insured_StreetName": "",
+    "Insured_WorkPlace": null,
+    "IBANumber": "SA7445000000051001832035"
+  }
+}
