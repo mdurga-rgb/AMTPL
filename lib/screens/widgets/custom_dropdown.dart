@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import '../../models/motor_ddl_response.dart';
 import '../../config/theme.dart';
 import '../../core/utils/rtl_helper.dart';
-
+import '../../core/utils/form_helper.dart';
+import 'package:easy_localization/easy_localization.dart';
 class CustomDropdown extends StatefulWidget {
   final List<DropdownItem> items;
   final String? selectedValue;
@@ -16,7 +17,8 @@ class CustomDropdown extends StatefulWidget {
   final Widget? prefixIcon;
   final bool showSearch;
   final String language;
-
+  final bool isRequired;
+  final int? stateVersion;
   const CustomDropdown({
     super.key,
     required this.items,
@@ -31,19 +33,20 @@ class CustomDropdown extends StatefulWidget {
     this.prefixIcon,
     this.showSearch = true,
     this.language = 'en',
+    this.isRequired = false,
+    this.stateVersion,
   });
-
   @override
   State<CustomDropdown> createState() => _CustomDropdownState();
 }
-
 class _CustomDropdownState extends State<CustomDropdown>
     with TickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _scaleAnimation;
   bool _isOpen = false;
   List<DropdownItem> _filteredItems = [];
-
+  String? _localSelectedValue;
+  int? _lastStateVersion;
   @override
   void initState() {
     super.initState();
@@ -55,22 +58,44 @@ class _CustomDropdownState extends State<CustomDropdown>
       CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
     );
     _filteredItems = widget.items;
+    _localSelectedValue = widget.selectedValue;
+    _lastStateVersion = widget.stateVersion;
   }
-
   @override
   void didUpdateWidget(CustomDropdown oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.items != widget.items) {
-      _filteredItems = widget.items;
+    if (widget.stateVersion != _lastStateVersion &&
+        widget.selectedValue != _localSelectedValue) {
+      _localSelectedValue = widget.selectedValue;
+      _lastStateVersion = widget.stateVersion;
+    }
+    bool itemsChanged = false;
+    if (oldWidget.items.length != widget.items.length) {
+      itemsChanged = true;
+    } else {
+      final oldCodes = oldWidget.items.map((e) => e.code).toSet();
+      final newCodes = widget.items.map((e) => e.code).toSet();
+      if (oldCodes.length != newCodes.length ||
+          !oldCodes.containsAll(newCodes) ||
+          !newCodes.containsAll(oldCodes)) {
+        itemsChanged = true;
+      }
+    }
+    if (itemsChanged) {
+      setState(() {
+        _filteredItems = widget.items;
+        if (_isOpen) {
+          _isOpen = false;
+          _animationController.reverse();
+        }
+      });
     }
   }
-
   @override
   void dispose() {
     _animationController.dispose();
     super.dispose();
   }
-
   void _filterItems(String query) {
     setState(() {
       if (query.isEmpty) {
@@ -84,10 +109,8 @@ class _CustomDropdownState extends State<CustomDropdown>
       }
     });
   }
-
   void _toggleDropdown() {
     if (!widget.isEnabled || widget.isLoading) return;
-
     setState(() {
       _isOpen = !_isOpen;
       if (_isOpen) {
@@ -97,42 +120,68 @@ class _CustomDropdownState extends State<CustomDropdown>
       }
     });
   }
-
   void _selectItem(DropdownItem item) {
-    // Close dropdown first, then call onChanged to ensure proper state update
     setState(() {
+      _localSelectedValue = item.code;
       _isOpen = false;
       _animationController.reverse();
     });
-    // Use a small delay to ensure dropdown closes before selection is processed
     Future.microtask(() {
       widget.onChanged?.call(item.code);
     });
   }
-
   String? _getSelectedItemText() {
-    if (widget.selectedValue == null) return null;
+    final valueToUse = _localSelectedValue ?? widget.selectedValue;
+    if (valueToUse == null || valueToUse.isEmpty) return null;
     final selectedItem =
         widget.items
-            .where((item) => item.code == widget.selectedValue)
+            .where((item) => item.code == valueToUse)
             .firstOrNull;
+    if (selectedItem == null && _filteredItems.isNotEmpty) {
+      final filteredItem = _filteredItems
+          .where((item) => item.code == valueToUse)
+          .firstOrNull;
+      return filteredItem?.getDisplayText(widget.language);
+    }
     return selectedItem?.getDisplayText(widget.language);
   }
-
+  String _getCleanLabel() {
+    if (widget.label == null) return '';
+    final label = widget.label!.trim();
+    if (label.endsWith(' *')) {
+      return label.substring(0, label.length - 2);
+    }
+    return label;
+  }
+  bool _isFieldRequired() {
+    if (widget.isRequired) return true;
+    if (widget.label != null && widget.label!.trim().endsWith(' *')) {
+      return true;
+    }
+    return false;
+  }
   @override
   Widget build(BuildContext context) {
+    final isRequired = _isFieldRequired();
+    final cleanLabel = _getCleanLabel();
     return Column(
       crossAxisAlignment: RtlHelper.getCrossAxisAlignment(context),
       children: [
         if (widget.label != null) ...[
-          Text(
-            widget.label!,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w500,
+          if (isRequired)
+            FormHelper.buildRequiredLabel(context, cleanLabel)
+          else
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                cleanLabel,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w500,
+                ),
+                textAlign: RtlHelper.getTextAlign(context),
+              ),
             ),
-            textAlign: RtlHelper.getTextAlign(context),
-          ),
           const SizedBox(height: 8),
         ],
         AnimatedBuilder(
@@ -211,7 +260,6 @@ class _CustomDropdownState extends State<CustomDropdown>
       ],
     );
   }
-
   Widget _buildLoadingState() {
     return Row(
       children: [
@@ -233,7 +281,6 @@ class _CustomDropdownState extends State<CustomDropdown>
       ],
     );
   }
-
   Widget _buildContent() {
     final selectedText = _getSelectedItemText();
     return Text(
@@ -247,7 +294,6 @@ class _CustomDropdownState extends State<CustomDropdown>
       textAlign: RtlHelper.getTextAlign(context),
     );
   }
-
   Widget _buildDropdownList() {
     return Container(
       margin: const EdgeInsets.only(top: 4),
@@ -271,7 +317,7 @@ class _CustomDropdownState extends State<CustomDropdown>
               child: TextField(
                 onChanged: _filterItems,
                 decoration: InputDecoration(
-                  hintText: 'Search...',
+                  hintText: 'Search...'.tr(),
                   prefixIcon: const Icon(Icons.search),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -283,7 +329,7 @@ class _CustomDropdownState extends State<CustomDropdown>
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
+                    borderSide: BorderSide(
                       color: AppColors.borderFocused,
                     ),
                   ),

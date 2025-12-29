@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../config/theme.dart';
-
 class TravellerCounter extends StatelessWidget {
   final String title;
   final String ageRange;
@@ -8,7 +7,6 @@ class TravellerCounter extends StatelessWidget {
   final VoidCallback onDecrement;
   final VoidCallback onIncrement;
   final int? maxCount;
-
   const TravellerCounter({
     super.key,
     required this.title,
@@ -18,11 +16,9 @@ class TravellerCounter extends StatelessWidget {
     required this.onIncrement,
     this.maxCount,
   });
-
   @override
   Widget build(BuildContext context) {
     final themeProvider = Theme.of(context);
-    
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -72,8 +68,8 @@ class TravellerCounter extends StatelessWidget {
               IconButton(
                 onPressed: (maxCount == null || count < maxCount!) ? onIncrement : null,
                 icon: const Icon(Icons.add_circle_outline),
-                color: (maxCount == null || count < maxCount!) 
-                    ? AppColors.primary 
+                color: (maxCount == null || count < maxCount!)
+                    ? AppColors.primary
                     : AppColors.textSecondary,
               ),
             ],
@@ -83,5 +79,3 @@ class TravellerCounter extends StatelessWidget {
     );
   }
 }
-
-

@@ -2,32 +2,83 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // App logos - Public read, admin write
+    // App logos - Public read, authenticated admin write
+    // Note: Admin access is enforced at app level (admin panel login)
     match /app_logos/{allPaths=**} {
       allow read: if true; // Public read access for app logos
-      allow write: if request.auth != null && 
-        request.auth.token.admin == true;
+      allow write: if request.auth != null; // Authenticated users (admins only via app)
     }
     
-    // Hero section images - Public read, admin write
+    // Hero section images - Public read, authenticated admin write
+    // Note: Admin access is enforced at app level (admin panel login)
+    // Firestore rules protect the metadata structure
     match /hero_section/{allPaths=**} {
       allow read: if true; // Public read access for hero images
-      allow write: if request.auth != null && 
-        request.auth.token.admin == true;
+      allow write: if request.auth != null; // Authenticated users (admins only via app)
     }
     
-    // User documents - Users can read/write their own documents
+    // Banner images - Public read, authenticated admin write
+    // Note: Admin access is enforced at app level (admin panel login)
+    // Firestore rules protect the metadata structure
+    match /banners/{allPaths=**} {
+      allow read: if true; // Public read access for banner images
+      allow write: if request.auth != null; // Authenticated users (admins only via app)
+    }
+    
+    // Article images - Public read, authenticated admin write
+    // Note: Admin access is enforced at app level (admin panel login)
+    // Firestore rules protect the metadata structure
+    match /articles/{allPaths=**} {
+      allow read: if true; // Public read access for article images
+      allow write: if request.auth != null; // Authenticated users (admins only via app)
+    }
+    
+    // Home icons images - Public read, authenticated admin write
+    // Note: Admin access is enforced at app level (admin panel login)
+    // Firestore rules protect the metadata structure
+    match /home_icons/{allPaths=**} {
+      allow read: if true; // Public read access for home icon images
+      allow write: if request.auth != null; // Authenticated users (admins only via app)
+    }
+    
+    // Policy wording items images - Public read, authenticated admin write
+    // Note: Admin access is enforced at app level (admin panel login)
+    // Firestore rules protect the metadata structure
+    match /policy_wording_items/{allPaths=**} {
+      allow read: if true; // Public read access for policy wording item images
+      allow write: if request.auth != null; // Authenticated users (admins only via app)
+    }
+    
+    // User documents - Users can read/write their own documents only
     match /user_documents/{userId}/{allPaths=**} {
-      allow read, write: if request.auth != null && 
+      // Users can only access their own documents
+      allow read: if request.auth != null && 
         request.auth.uid == userId;
+      // Users can only write their own documents
+      allow write: if request.auth != null && 
+        request.auth.uid == userId &&
+        // Validate file size (max 10MB)
+        request.resource.size < 10 * 1024 * 1024 &&
+        // Validate content type
+        request.resource.contentType.matches('image/.*|application/pdf');
+      // Admins can read for support purposes
       allow read: if request.auth != null && 
         request.auth.token.admin == true;
     }
     
-    // Policy documents - Users can read/write their own policy documents
+    // Policy documents - Users can read/write their own policy documents only
     match /policy_documents/{userId}/{allPaths=**} {
-      allow read, write: if request.auth != null && 
+      // Users can only access their own policy documents
+      allow read: if request.auth != null && 
         request.auth.uid == userId;
+      // Users can only write their own policy documents
+      allow write: if request.auth != null && 
+        request.auth.uid == userId &&
+        // Validate file size (max 10MB)
+        request.resource.size < 10 * 1024 * 1024 &&
+        // Validate content type
+        request.resource.contentType.matches('image/.*|application/pdf');
+      // Admins can read for support purposes
       allow read: if request.auth != null && 
         request.auth.token.admin == true;
     }

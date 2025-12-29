@@ -4,7 +4,6 @@ class ApiResponse<T> {
   final T? data;
   final int? statusCode;
   final String? error;
-
   ApiResponse({
     required this.success,
     this.message,
@@ -12,7 +11,6 @@ class ApiResponse<T> {
     this.statusCode,
     this.error,
   });
-
   factory ApiResponse.success({
     String? message,
     T? data,
@@ -25,7 +23,6 @@ class ApiResponse<T> {
       statusCode: statusCode,
     );
   }
-
   factory ApiResponse.error({
     String? message,
     String? error,
@@ -38,7 +35,6 @@ class ApiResponse<T> {
       statusCode: statusCode,
     );
   }
-
   factory ApiResponse.fromJson(
     Map<String, dynamic> json,
     T Function(Map<String, dynamic>)? fromJsonT,
@@ -46,8 +42,8 @@ class ApiResponse<T> {
     return ApiResponse<T>(
       success: json['success'] ?? false,
       message: json['message'],
-      data: fromJsonT != null && json['data'] != null 
-          ? fromJsonT(json['data']) 
+      data: fromJsonT != null && json['data'] != null
+          ? fromJsonT(json['data'])
           : json['data'],
       statusCode: json['statusCode'],
       error: json['error'],

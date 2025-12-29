@@ -1,7 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Allow cleartext traffic only for specific API domain -->
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">183.82.125.61</domain>
+    <!-- Enforce HTTPS-only communication for all domains -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+    
+    <!-- Certificate pinning configuration for production API -->
+    <!-- 
+    IMPORTANT: Replace placeholder pins with actual certificate pins from your servers.
+    See CERTIFICATE_PINNING_SETUP.md for instructions on how to get certificate pins.
+    
+    To get certificate pin:
+    openssl s_client -servername apiamtpl.com -connect apiamtpl.com:443 < /dev/null 2>/dev/null | openssl x509 -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+    -->
+    <!-- Certificate pinning configuration for production API -->
+    <!-- 
+    IMPORTANT: Certificate pinning is currently disabled as pins are not configured.
+    To enable certificate pinning, uncomment and add actual certificate pins below.
+    See CERTIFICATE_PINNING_SETUP.md for instructions on how to get certificate pins.
+    
+    To get certificate pin:
+    openssl s_client -servername apiamtpl.com -connect apiamtpl.com:443 < /dev/null 2>/dev/null | openssl x509 -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+    -->
+    <!--
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">apiamtpl.com</domain>
+        <pin-set expiration="2025-12-31">
+            <pin digest="SHA-256">YOUR_ACTUAL_PIN_HERE</pin>
+            <pin digest="SHA-256">BACKUP_PIN_HERE</pin>
+        </pin-set>
     </domain-config>
+    
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">paymentservices.payfort.com</domain>
+        <pin-set expiration="2025-12-31">
+            <pin digest="SHA-256">PAYFORT_PRODUCTION_PIN</pin>
+        </pin-set>
+    </domain-config>
+    
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">sbpaymentservices.payfort.com</domain>
+        <pin-set expiration="2025-12-31">
+            <pin digest="SHA-256">PAYFORT_SANDBOX_PIN</pin>
+        </pin-set>
+    </domain-config>
+    -->
 </network-security-config>

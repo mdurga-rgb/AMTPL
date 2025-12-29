@@ -1,68 +1,76 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-
 class AppColors {
-  // Primary color - changeable throughout the app
-  static Color primary = const Color(0xFFD32F2F); // Red 700
-
-  // Fixed colors
+  static Color primary = const Color(0xFF2C3790);
   static const Color background = Colors.white;
   static const Color textPrimary = Colors.black;
   static const Color textSecondary = Color(0xFF666666);
   static const Color error = Color(0xFFD32F2F);
   static const Color success = Color(0xFF4CAF50);
   static const Color warning = Color(0xFFFF9800);
-
-  // Surface colors
   static const Color surface = Colors.white;
   static const Color surfaceVariant = Color(0xFFF5F5F5);
-
-  // Border colors
   static const Color border = Color(0xFFE0E0E0);
-  static const Color borderFocused = Color(0xFF2196F3);
-
-  // Status colors
-  static const Color statusActive = Color(0xFF4CAF50); // Green
-  static const Color statusExpired = Color(0xFF9E9E9E); // Grey
-  static const Color statusCancelled = Color(0xFFD32F2F); // Red
-
-  // Product type colors
-  static const Color productMotor = Color(0xFF2196F3); // Blue
-  static const Color productMotorComprehensive = Color(0xFFD32F2F); // Red
-  static const Color productMotorThirdParty = Color(0xFF2196F3); // Blue
-  static const Color productMotorLeasing = Color(0xFF009688); // Teal
-  static const Color productTravel = Color(0xFFFF9800); // Orange
-  static const Color productMedical = Color(0xFFE91E63); // Pink
-
-  // Semantic colors
-  static const Color info = Color(0xFF2196F3); // Blue
-  static const Color danger = Color(0xFFD32F2F); // Red
-  static const Color logout = Color(0xFFD32F2F); // Red
-
-  // UI state colors
-  static const Color selected = Color(0xFFD32F2F); // Red
-  static const Color unselected = Color(0xFF9E9E9E); // Grey
-  static const Color disabled = Color(0xFFBDBDBD); // Light Grey
-
-  // Shadow colors
-  static const Color shadowLight = Color(0x1A000000); // Black with 10% opacity
-  static const Color shadowMedium = Color(0x33000000); // Black with 20% opacity
-  static const Color shadowDark = Color(0x4D000000); // Black with 30% opacity
-
-  // Special colors
+  static Color get borderFocused => primary;
+  static const Color statusActive = Color(0xFF4CAF50);
+  static const Color statusExpired = Color(0xFF9E9E9E);
+  static Color get statusCancelled => primary;
+  static Color get productMotor => primary;
+  static Color get productMotorComprehensive => primary;
+  static Color get productMotorThirdParty => primary;
+  static const Color productMotorLeasing = Color(0xFF009688);
+  static const Color productTravel = Color(0xFFFF9800);
+  static const Color productMedical = Color(0xFFE91E63);
+  static const Color productMedmal = Color(0xFF9C27B0);
+  static const Color productDomesticHelper = Color(0xFF795548);
+  static Color get info => primary;
+  static Color get danger => primary;
+  static Color get logout => primary;
+  static Color get selected => primary;
+  static const Color unselected = Color(0xFF9E9E9E);
+  static const Color disabled = Color(0xFFBDBDBD);
+  static const Color shadowLight = Color(0x1A000000);
+  static const Color shadowMedium = Color(0x33000000);
+  static const Color shadowDark = Color(0x4D000000);
   static const Color transparent = Colors.transparent;
 }
-
 class AppTheme {
   static ThemeData lightTheme() {
     return ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.primary,
+      colorScheme: ColorScheme(
         brightness: Brightness.light,
         primary: AppColors.primary,
-        surface: AppColors.surface,
+        onPrimary: Colors.white,
+        primaryContainer: Colors.white,
+        onPrimaryContainer: AppColors.textPrimary,
+        secondary: AppColors.textSecondary,
+        onSecondary: Colors.white,
+        secondaryContainer: Colors.white,
+        onSecondaryContainer: AppColors.textPrimary,
+        tertiary: AppColors.textSecondary,
+        onTertiary: Colors.white,
+        tertiaryContainer: Colors.white,
+        onTertiaryContainer: AppColors.textPrimary,
         error: AppColors.error,
+        onError: Colors.white,
+        errorContainer: Colors.white,
+        onErrorContainer: AppColors.error,
+        surface: AppColors.surface,
+        onSurface: AppColors.textPrimary,
+        onSurfaceVariant: AppColors.textSecondary,
+        surfaceContainerHighest: Colors.white,
+        surfaceContainerHigh: Colors.white,
+        surfaceContainer: Colors.white,
+        surfaceContainerLow: Colors.white,
+        surfaceContainerLowest: Colors.white,
+        outline: AppColors.border,
+        outlineVariant: AppColors.border,
+        shadow: AppColors.shadowMedium,
+        scrim: AppColors.shadowDark,
+        inverseSurface: AppColors.textPrimary,
+        onInverseSurface: Colors.white,
+        inversePrimary: AppColors.primary,
       ),
       scaffoldBackgroundColor: AppColors.background,
       appBarTheme: const AppBarTheme(
@@ -102,31 +110,22 @@ class AppTheme {
         fillColor: Colors.white,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: AppColors.border,
-            width: 1,
-          ),
+          borderSide: const BorderSide(color: AppColors.border, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: AppColors.border,
-            width: 1,
-          ),
+          borderSide: const BorderSide(color: AppColors.border, width: 1),
         ),
         disabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
-            color: AppColors.border.withOpacity(0.5),
+            color: AppColors.border.withValues(alpha: 0.5),
             width: 1,
           ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: AppColors.borderFocused,
-            width: 2,
-          ),
+          borderSide: BorderSide(color: AppColors.borderFocused, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -176,8 +175,6 @@ class AppTheme {
       ),
     );
   }
-
-  // Method to update primary color
   static void updatePrimaryColor(Color newColor) {
     AppColors.primary = newColor;
   }

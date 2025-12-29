@@ -1,27 +1,23 @@
 import 'package:flutter/material.dart';
 import '../../config/theme.dart';
-
-/// Reusable progress indicator for motor insurance flow
-/// Shows 3 steps: Registration → Risk Details → Quotation
+import 'package:easy_localization/easy_localization.dart';
 class MotorProgressIndicator extends StatelessWidget {
-  final int currentStep; // 1=Registration, 2=Risk Details, 3=Quotation
-
+  final int currentStep;
   const MotorProgressIndicator({
     super.key,
     required this.currentStep,
   }) : assert(currentStep >= 1 && currentStep <= 3);
-
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Row(
         children: [
           Expanded(
             child: _buildProgressStep(
               context,
               step: 1,
-              title: 'Registration',
+              title: 'Registration'.tr(),
               isActive: currentStep >= 1,
               isCompleted: currentStep > 1,
             ),
@@ -35,7 +31,7 @@ class MotorProgressIndicator extends StatelessWidget {
             child: _buildProgressStep(
               context,
               step: 2,
-              title: 'Risk Details',
+              title: 'Risk Details'.tr(),
               isActive: currentStep >= 2,
               isCompleted: currentStep > 2,
             ),
@@ -49,7 +45,7 @@ class MotorProgressIndicator extends StatelessWidget {
             child: _buildProgressStep(
               context,
               step: 3,
-              title: 'Quotation',
+              title: 'Quotation'.tr(),
               isActive: currentStep >= 3,
               isCompleted: false,
             ),
@@ -58,7 +54,6 @@ class MotorProgressIndicator extends StatelessWidget {
       ),
     );
   }
-
   Widget _buildProgressStep(
     BuildContext context, {
     required int step,
@@ -108,4 +103,3 @@ class MotorProgressIndicator extends StatelessWidget {
     );
   }
 }
-

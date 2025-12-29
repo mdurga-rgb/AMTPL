@@ -1,7 +1,7 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-import '../l10n/app_localizations.dart';
 import '../core/providers/language_provider.dart';
 import '../core/providers/theme_provider.dart';
 import '../core/providers/motor_insurance_provider.dart';
@@ -12,21 +12,24 @@ import '../config/theme.dart';
 import '../core/utils/rtl_helper.dart';
 import '../core/utils/navigation_helper.dart';
 import '../models/risk_details_request.dart';
+import '../core/utils/app_logger.dart';
+import '../models/motor_details_response.dart';
 import 'widgets/expandable_section.dart';
 import 'widgets/driver_search_card.dart';
-import 'widgets/hijri_date_picker.dart';
-import 'widgets/material_dropdown.dart';
+import 'widgets/gregorian_date_picker.dart';
+import 'widgets/bottom_sheet_dropdown.dart';
 import 'widgets/language_toggle_button.dart';
 import 'widgets/motor_progress_indicator.dart';
-import '../models/motor_ddl_response.dart';
-
+import 'widgets/shimmer_loading.dart';
+import '../core/utils/validators.dart';
+import '../core/utils/form_helper.dart';
+import '../core/utils/date_input_formatter.dart';
+import 'package:easy_localization/easy_localization.dart';
 class RiskDetailsScreen extends StatefulWidget {
   const RiskDetailsScreen({super.key});
-
   @override
   State<RiskDetailsScreen> createState() => _RiskDetailsScreenState();
 }
-
 class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
   final _formKey = GlobalKey<FormState>();
   final _plateNumberArabicController = TextEditingController();
@@ -34,66 +37,56 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
   final _chassisNumberController = TextEditingController();
   final _driverNameController = TextEditingController();
   final _sumInsuredController = TextEditingController();
-
-  // Additional drivers (still local as it's UI-specific)
   final List<AdditionalDriver> _additionalDrivers = [];
-
-  // Track if make/model were fetched from service (to disable them)
   bool _makeModelFromService = false;
   String? _sumInsuredMinValue;
   String? _sumInsuredMaxValue;
-
+  MotorDetailsData? _lastMotorDetails;
+  String? _lastSequenceNumber;
+  String? _lastChassisNumber;
+  String? _lastPlateNumber;
+  bool _hasAttemptedSubmit = false;
+  String? _makeValidationError;
+  String? _modelValidationError;
+  String? _colorValidationError;
+  bool _isDialogShown = false;
+  void _showLoadingDialog(BuildContext context) {
+    if (!_isDialogShown && mounted) {
+      _isDialogShown = true;
+      showGeneralDialog(
+        context: context,
+        barrierDismissible: false,
+        barrierColor: Colors.black.withOpacity(0.5),
+        routeSettings: const RouteSettings(name: 'loading_overlay'),
+        pageBuilder:
+            (context, animation, secondaryAnimation) =>
+                _buildLoadingOverlay(context),
+      );
+    }
+  }
+  void _dismissLoadingDialog(BuildContext context) {
+    if (_isDialogShown && mounted) {
+      _isDialogShown = false;
+      try {
+        final navigator = Navigator.of(context, rootNavigator: true);
+        if (navigator.canPop()) {
+          navigator.pop();
+        }
+      } catch (e) {
+        AppLogger.d('Error dismissing loading dialog: $e');
+        _isDialogShown = false;
+      }
+    }
+  }
   @override
   void initState() {
     super.initState();
-    _initializeData();
-  }
-
-  Future<void> _initializeData() async {
-    final provider = Provider.of<MotorInsuranceProvider>(context, listen: false);
-    
-    // Initialize dropdown data
-    await provider.initialize();
-    
-    // Populate form fields from provider (already populated in provider after registration)
-    _syncControllersWithProvider(provider);
-    
-    // Get min/max vehicle values from motor details
-    if (provider.motorDetails?.vehicleInfo != null) {
-      final vehicleInfo = provider.motorDetails!.vehicleInfo!;
-      if (vehicleInfo.minVehicleValue != null && vehicleInfo.minVehicleValue!.isNotEmpty) {
-        _sumInsuredMinValue = vehicleInfo.minVehicleValue;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _initializeData();
       }
-      if (vehicleInfo.maxVehicleValue != null && vehicleInfo.maxVehicleValue!.isNotEmpty) {
-        _sumInsuredMaxValue = vehicleInfo.maxVehicleValue;
-      }
-    }
-    
-    // Check if make/model came from API (to disable editing)
-    if (provider.motorDetails?.vehicleInfo?.makeCode != null ||
-        provider.motorDetails?.vehicleInfo?.make != null) {
-      _makeModelFromService = true;
-    }
+    });
   }
-
-  void _syncControllersWithProvider(MotorInsuranceProvider provider) {
-    if (provider.sumInsured != null) {
-      _sumInsuredController.text = provider.sumInsured!;
-    }
-    if (provider.plateNumberArabic != null) {
-      _plateNumberArabicController.text = provider.plateNumberArabic!;
-    }
-    if (provider.sequenceNumber != null) {
-      _sequenceNumberController.text = provider.sequenceNumber!;
-    }
-    if (provider.chassisNumber != null) {
-      _chassisNumberController.text = provider.chassisNumber!;
-    }
-    if (provider.driverName != null) {
-      _driverNameController.text = provider.driverName!;
-    }
-  }
-
   @override
   void dispose() {
     _plateNumberArabicController.dispose();
@@ -103,153 +96,492 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
     _sumInsuredController.dispose();
     super.dispose();
   }
-
-  // Helper methods that use provider
-  List<DropdownItem> _getFilteredModels(MotorInsuranceProvider provider) {
-    if (provider.selectedMake == null) return [];
-    return provider.getFilteredModels(provider.selectedMake!);
+  Future<void> _initializeData() async {
+    final provider = Provider.of<MotorInsuranceProvider>(
+      context,
+      listen: false,
+    );
+    provider.preloadData(context);
+    if (provider.isLoadingDetails) {
+      int retries = 0;
+      while (retries < 20 && provider.isLoadingDetails) {
+        await Future.delayed(const Duration(milliseconds: 100));
+        retries++;
+      }
+    }
+    _syncControllersWithProvider(provider);
+    _updateVehicleInfo(provider);
+    _lastMotorDetails = provider.motorDetails;
+    _lastSequenceNumber = provider.sequenceNumber;
+    _lastChassisNumber = provider.chassisNumber;
+    _lastPlateNumber = provider.plateNumberArabic;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() {
+          _syncControllersWithProvider(provider);
+        });
+      }
+    });
   }
-
+  void _updateVehicleInfo(MotorInsuranceProvider provider) {
+    if (provider.motorDetails?.vehicleInfo != null) {
+      final vehicleInfo = provider.motorDetails!.vehicleInfo!;
+      if (vehicleInfo.minVehicleValue != null &&
+          vehicleInfo.minVehicleValue!.isNotEmpty) {
+        _sumInsuredMinValue = vehicleInfo.minVehicleValue;
+      }
+      if (vehicleInfo.maxVehicleValue != null &&
+          vehicleInfo.maxVehicleValue!.isNotEmpty) {
+        _sumInsuredMaxValue = vehicleInfo.maxVehicleValue;
+      }
+    }
+    if (provider.motorDetails?.vehicleInfo?.makeCode != null ||
+        provider.motorDetails?.vehicleInfo?.make != null) {
+      _makeModelFromService = true;
+    }
+    final hasVehicleInfoFromBackend =
+        provider.motorDetails?.vehicleInfo != null &&
+        provider.motorDetails!.vehicleInfo!.makeCode != null &&
+        provider.motorDetails!.vehicleInfo!.makeCode!.isNotEmpty &&
+        provider.motorDetails!.vehicleInfo!.modelCode != null &&
+        provider.motorDetails!.vehicleInfo!.modelCode!.isNotEmpty;
+    if (hasVehicleInfoFromBackend) {
+      _makeValidationError = null;
+      _modelValidationError = null;
+      _colorValidationError = null;
+    }
+  }
+  String? _validateMake(MotorInsuranceProvider provider) {
+    final isCustomIdFlow = !provider.isSerialNumberTab;
+    final vehicleInfo = provider.motorDetails?.vehicleInfo;
+    final hasVehicleInfoFromBackend =
+        vehicleInfo != null &&
+        vehicleInfo.makeCode != null &&
+        vehicleInfo.makeCode!.isNotEmpty &&
+        vehicleInfo.modelCode != null &&
+        vehicleInfo.modelCode!.isNotEmpty;
+    final isMakeRequired = isCustomIdFlow && !hasVehicleInfoFromBackend;
+    if (isMakeRequired &&
+        (provider.selectedMake == null || provider.selectedMake!.isEmpty)) {
+      return 'Make is required'.tr();
+    }
+    return null;
+  }
+  String? _validateModel(MotorInsuranceProvider provider) {
+    final isCustomIdFlow = !provider.isSerialNumberTab;
+    final vehicleInfo = provider.motorDetails?.vehicleInfo;
+    final hasVehicleInfoFromBackend =
+        vehicleInfo != null &&
+        vehicleInfo.makeCode != null &&
+        vehicleInfo.makeCode!.isNotEmpty &&
+        vehicleInfo.modelCode != null &&
+        vehicleInfo.modelCode!.isNotEmpty;
+    final isModelRequired = isCustomIdFlow && !hasVehicleInfoFromBackend;
+    if (isModelRequired &&
+        (provider.selectedModel == null || provider.selectedModel!.isEmpty)) {
+      return 'Model is required'.tr();
+    }
+    return null;
+  }
+  String? _validateColor(MotorInsuranceProvider provider) {
+    final isCustomIdFlow = !provider.isSerialNumberTab;
+    final vehicleInfo = provider.motorDetails?.vehicleInfo;
+    final hasVehicleInfoFromBackend =
+        vehicleInfo != null &&
+        vehicleInfo.makeCode != null &&
+        vehicleInfo.makeCode!.isNotEmpty &&
+        vehicleInfo.modelCode != null &&
+        vehicleInfo.modelCode!.isNotEmpty;
+    final isColorRequired = isCustomIdFlow && !hasVehicleInfoFromBackend;
+    if (isColorRequired &&
+        (provider.selectedColor == null || provider.selectedColor!.isEmpty)) {
+      return 'Color is required'.tr();
+    }
+    return null;
+  }
+  void _syncControllersWithProvider(MotorInsuranceProvider provider) {
+    if (provider.sumInsured != null && provider.sumInsured!.isNotEmpty) {
+      if (_sumInsuredController.text != provider.sumInsured) {
+        _sumInsuredController.text = provider.sumInsured!;
+      }
+    }
+    if (provider.plateNumberArabic != null &&
+        provider.plateNumberArabic!.isNotEmpty) {
+      if (_plateNumberArabicController.text != provider.plateNumberArabic) {
+        _plateNumberArabicController.text = provider.plateNumberArabic!;
+      }
+    }
+    if (!provider.isSerialNumberTab) {
+      if (provider.customId != null && provider.customId!.isNotEmpty) {
+        if (_sequenceNumberController.text != provider.customId) {
+          _sequenceNumberController.text = provider.customId!;
+          AppLogger.d(
+            '✅ [RISK_DETAILS] Synced Custom ID to controller: ${provider.customId}',
+          );
+        }
+      } else {
+        AppLogger.d(
+          '⚠️ [RISK_DETAILS] Custom ID is null in provider (Custom ID flow)',
+        );
+      }
+    } else {
+      if (provider.sequenceNumber != null &&
+          provider.sequenceNumber!.isNotEmpty) {
+        if (_sequenceNumberController.text != provider.sequenceNumber) {
+          _sequenceNumberController.text = provider.sequenceNumber!;
+          AppLogger.d(
+            '✅ [RISK_DETAILS] Synced Sequence Number to controller: ${provider.sequenceNumber}',
+          );
+        }
+      } else {
+        AppLogger.d(
+          '⚠️ [RISK_DETAILS] Sequence Number is null in provider (Sequence Number flow)',
+        );
+      }
+    }
+    if (provider.chassisNumber != null && provider.chassisNumber!.isNotEmpty) {
+      if (_chassisNumberController.text != provider.chassisNumber) {
+        _chassisNumberController.text = provider.chassisNumber!;
+        AppLogger.d(
+          '✅ [RISK_DETAILS] Synced Chassis Number to controller: ${provider.chassisNumber}',
+        );
+      }
+    } else {
+      AppLogger.d('⚠️ [RISK_DETAILS] Chassis Number is null in provider');
+    }
+    if (provider.driverName != null && provider.driverName!.isNotEmpty) {
+      if (_driverNameController.text != provider.driverName) {
+        _driverNameController.text = provider.driverName!;
+      }
+    }
+  }
+  List<DropdownItem> _getFilteredModels(MotorInsuranceProvider provider) {
+    final makeCode =
+        provider.selectedMake ?? provider.motorDetails?.vehicleInfo?.makeCode;
+    if (makeCode == null || makeCode.isEmpty) return [];
+    return provider.getFilteredModels(makeCode);
+  }
   List<DropdownItem> _getFilteredVehicleTypes(MotorInsuranceProvider provider) {
     if (provider.selectedModel == null) return [];
     return provider.getFilteredVehicleTypes(provider.selectedModel!);
   }
-
   List<DropdownItem> _getFilteredDeductibles(MotorInsuranceProvider provider) {
     return provider.getFilteredDeductibles();
   }
-
   String? _getSumInsuredHelperText() {
     if (_sumInsuredMinValue != null && _sumInsuredMaxValue != null) {
-      final min = double.tryParse(_sumInsuredMinValue!)?.toStringAsFixed(0) ??
+      final min =
+          double.tryParse(_sumInsuredMinValue!)?.toStringAsFixed(0) ??
           _sumInsuredMinValue;
-      final max = double.tryParse(_sumInsuredMaxValue!)?.toStringAsFixed(0) ??
+      final max =
+          double.tryParse(_sumInsuredMaxValue!)?.toStringAsFixed(0) ??
           _sumInsuredMaxValue;
-      return 'Range: $min - $max SAR';
+      return 'Range: $min - $max SAR'.tr();
     } else if (_sumInsuredMinValue != null) {
-      final min = double.tryParse(_sumInsuredMinValue!)?.toStringAsFixed(0) ??
+      final min =
+          double.tryParse(_sumInsuredMinValue!)?.toStringAsFixed(0) ??
           _sumInsuredMinValue;
-      return 'Minimum: $min SAR';
+      return 'Minimum: $min SAR'.tr();
     } else if (_sumInsuredMaxValue != null) {
-      final max = double.tryParse(_sumInsuredMaxValue!)?.toStringAsFixed(0) ??
+      final max =
+          double.tryParse(_sumInsuredMaxValue!)?.toStringAsFixed(0) ??
           _sumInsuredMaxValue;
-      return 'Maximum: $max SAR';
+      return 'Maximum: $max SAR'.tr();
     }
     return null;
   }
-
   void _addAdditionalDriver(AdditionalDriver driver) {
+    final existingDriver = _additionalDrivers.firstWhere(
+      (d) => d.driverId == driver.driverId,
+      orElse:
+          () => AdditionalDriver(
+            driverId: '',
+            dateOfBirth: '',
+            driverNameEnglish: '',
+            driverNameArabic: '',
+            isMainDriver: false,
+          ),
+    );
+    if (existingDriver.driverId != null &&
+        existingDriver.driverId!.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Driver ID already exists. Duplicate driver IDs are not allowed.',
+          ),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      );
+      return;
+    }
     setState(() {
+      final provider = Provider.of<MotorInsuranceProvider>(
+        context,
+        listen: false,
+      );
       _additionalDrivers.add(driver);
+      provider.setAdditionalDriverInfo(driver);
     });
   }
-
+  void _editAdditionalDriver(int index, AdditionalDriver updatedDriver) {
+    final currentDriver = _additionalDrivers[index];
+    final existingDriver = _additionalDrivers.firstWhere(
+      (d) =>
+          d.driverId == updatedDriver.driverId &&
+          d.driverId != currentDriver.driverId,
+      orElse:
+          () => AdditionalDriver(
+            driverId: '',
+            dateOfBirth: '',
+            driverNameEnglish: '',
+            driverNameArabic: '',
+            isMainDriver: false,
+          ),
+    );
+    if (existingDriver.driverId != null &&
+        existingDriver.driverId!.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Driver ID already exists. Duplicate driver IDs are not allowed.',
+          ),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      final provider = Provider.of<MotorInsuranceProvider>(
+        context,
+        listen: false,
+      );
+      final wasMainDriver =
+          provider.isUsingAdditionalDriver &&
+          provider.additionalDriverInfo?.driverId == currentDriver.driverId;
+      _additionalDrivers[index] = updatedDriver;
+      if (wasMainDriver) {
+        provider.setAdditionalDriverInfo(updatedDriver);
+      }
+    });
+  }
   void _removeAdditionalDriver(int index) {
     setState(() {
+      final provider = Provider.of<MotorInsuranceProvider>(
+        context,
+        listen: false,
+      );
+      final removedDriver = _additionalDrivers[index];
+      final wasMainDriver =
+          provider.isUsingAdditionalDriver &&
+          provider.additionalDriverInfo?.driverId == removedDriver.driverId;
       _additionalDrivers.removeAt(index);
+      if (wasMainDriver) {
+        provider.clearAdditionalDriverInfo();
+        if (_additionalDrivers.isNotEmpty) {
+          provider.setAdditionalDriverInfo(_additionalDrivers[0]);
+        }
+      }
     });
   }
-
+  List<String> _validateVehicleDetails(MotorInsuranceProvider provider) {
+    final List<String> errors = [];
+    final languageProvider = Provider.of<LanguageProvider>(
+      context,
+      listen: false,
+    );
+    final isArabic = languageProvider.language == 'ar';
+    final isCustomIdFlow = !provider.isSerialNumberTab;
+    final vehicleInfo = provider.motorDetails?.vehicleInfo;
+    final hasVehicleInfoFromBackend =
+        vehicleInfo != null &&
+        vehicleInfo.makeCode != null &&
+        vehicleInfo.makeCode!.isNotEmpty &&
+        vehicleInfo.modelCode != null &&
+        vehicleInfo.modelCode!.isNotEmpty;
+    if (isCustomIdFlow && !hasVehicleInfoFromBackend) {
+      if (provider.selectedMake == null || provider.selectedMake!.isEmpty) {
+        errors.add('Make is required'.tr());
+      }
+      if (provider.selectedModel == null || provider.selectedModel!.isEmpty) {
+        errors.add('Model is required'.tr());
+      }
+      if (provider.selectedModelYear == null ||
+          provider.selectedModelYear!.isEmpty) {
+        errors.add('Model Year is required'.tr());
+      }
+      if (provider.selectedColor == null || provider.selectedColor!.isEmpty) {
+        errors.add('Color is required'.tr());
+      }
+      if (provider.selectedVehicleType == null ||
+          provider.selectedVehicleType!.isEmpty) {
+        errors.add('Vehicle Type is required'.tr());
+      }
+    }
+    return errors;
+  }
   void _submitQuotation() async {
-    final provider = Provider.of<MotorInsuranceProvider>(context, listen: false);
-
-    // Sync form controllers with provider before submission
+    final provider = Provider.of<MotorInsuranceProvider>(
+      context,
+      listen: false,
+    );
+    setState(() {
+      _hasAttemptedSubmit = true;
+    });
     provider.setSumInsured(_sumInsuredController.text.trim());
     provider.setPlateNumberArabic(_plateNumberArabicController.text.trim());
     provider.setSequenceNumber(_sequenceNumberController.text.trim());
     provider.setChassisNumber(_chassisNumberController.text.trim());
-
-    if (!_formKey.currentState!.validate()) {
+    final isFormValid = _formKey.currentState!.validate();
+    final List<String> validationErrors = [];
+    if (provider.sumInsured == null || provider.sumInsured!.isEmpty) {
+      validationErrors.add('Sum Insured is required'.tr());
+    }
+    if (provider.policyEffectiveDate == null ||
+        provider.policyEffectiveDate!.isEmpty) {
+      validationErrors.add('Policy Effective Date is required');
+    }
+    if (provider.selectedRepairType == null ||
+        provider.selectedRepairType!.isEmpty) {
+      validationErrors.add('Repair Type is required'.tr());
+    }
+    if (provider.selectedRepairType != null &&
+        provider.selectedRepairType!.isNotEmpty) {
+      if (provider.selectedDeductibleType == null ||
+          provider.selectedDeductibleType!.isEmpty) {
+        validationErrors.add('Deductible Type is required'.tr());
+      }
+    }
+    if (provider.selectedVehicleKeptAtNight == null ||
+        provider.selectedVehicleKeptAtNight!.isEmpty) {
+      validationErrors.add('Vehicle Kept at Night is required'.tr());
+    }
+    if (provider.selectedYearsSaudiLicense == null ||
+        provider.selectedYearsSaudiLicense!.isEmpty) {
+      validationErrors.add('No of Years Saudi License Held is required'.tr());
+    }
+    if (provider.selectedLicenseExpiry == null ||
+        provider.selectedLicenseExpiry!.isEmpty) {
+      final languageProvider = Provider.of<LanguageProvider>(
+        context,
+        listen: false,
+      );
+      final isArabic = languageProvider.language == 'ar';
+      validationErrors.add('License Expiry Date is required'.tr());
+    }
+    if (provider.selectedMaritalStatus == null ||
+        provider.selectedMaritalStatus!.isEmpty) {
+      final languageProvider = Provider.of<LanguageProvider>(
+        context,
+        listen: false,
+      );
+      final isArabic = languageProvider.language == 'ar';
+      validationErrors.add('Marital Status is required'.tr());
+    }
+    final vehicleDetailsErrors = _validateVehicleDetails(provider);
+    validationErrors.addAll(vehicleDetailsErrors);
+    if (!isFormValid || validationErrors.isNotEmpty) {
+      setState(() {});
+      if (validationErrors.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(validationErrors.join('\n')),
+            backgroundColor: AppColors.error,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
       return;
     }
-
-    // Show loading dialog
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const Center(child: CircularProgressIndicator()),
-    );
-
+    _showLoadingDialog(context);
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final jwtToken = authProvider.token;
-
-      if (jwtToken == null) {
-        throw Exception('No authentication token found');
-      }
-
-      // Submit using provider
       final success = await provider.submitRiskDetails();
-
       if (!mounted) return;
-
-      NavigationHelper.safePop(context); // Hide loading dialog
-
-      if (success && provider.premiumData != null) {
-        // Store in MotorPremiumProvider for backward compatibility
+      if (success &&
+          provider.premiumData != null &&
+          provider.premiumData!.mandatoryCovers != null &&
+          provider.premiumData!.mandatoryCovers!.isNotEmpty) {
         final premiumProvider = Provider.of<MotorPremiumProvider>(
           context,
           listen: false,
         );
         premiumProvider.setPremiumData(provider.premiumData);
-
-        // Store quote in quotes provider
-        final quotesProvider = Provider.of<QuotesProvider>(context, listen: false);
+        final quotesProvider = Provider.of<QuotesProvider>(
+          context,
+          listen: false,
+        );
         final motorDetails = provider.motorDetails;
-        quotesProvider.addQuote(Quote(
-          quotationNumber: provider.premiumData?.proposalNo ?? 'N/A',
-          createdAt: DateTime.now(),
-          premiumData: provider.premiumData,
-          regNo: motorDetails?.regNo,
-          vehicleMake: motorDetails?.vehicleInfo?.make,
-          vehicleModel: motorDetails?.vehicleInfo?.model,
-        ));
-
-        // Show success dialog
+        quotesProvider.addQuote(
+          Quote(
+            quotationNumber: provider.premiumData?.proposalNo ?? 'N/A',
+            createdAt: DateTime.now(),
+            premiumData: provider.premiumData,
+            regNo: motorDetails?.regNo,
+            vehicleMake: motorDetails?.vehicleInfo?.make,
+            vehicleModel: motorDetails?.vehicleInfo?.model,
+          ),
+        );
+        _dismissLoadingDialog(context);
         _showSuccessDialog(
           context,
           quotationNumber: provider.premiumData?.proposalNo ?? 'N/A',
         );
       } else {
-        // Show error
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Error'),
-            content: Text(provider.error ?? 'Failed to calculate premium'),
-            actions: [
-              TextButton(
-                onPressed: () => NavigationHelper.safePop(context),
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        );
+        _dismissLoadingDialog(context);
+        if (mounted) {
+          showDialog(
+            context: context,
+            builder:
+                (context) => AlertDialog(
+                  title: Text('Error'.tr()),
+                  content: Text(
+                    provider.error ?? 'Failed to calculate premium',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => NavigationHelper.safePop(context),
+                      child: Text('OK'.tr()),
+                    ),
+                  ],
+                ),
+          );
+        }
       }
     } catch (e, stackTrace) {
-      print('❌ [RISK_DETAILS] Error submitting form: $e');
-      print('❌ [RISK_DETAILS] Stack trace: $stackTrace');
-
+      AppLogger.d('❌ [RISK_DETAILS] Error submitting form: $e');
+      AppLogger.d('❌ [RISK_DETAILS] Stack trace: $stackTrace');
+      _dismissLoadingDialog(context);
       if (mounted) {
-        NavigationHelper.safePop(context); // Hide loading dialog
-
         showDialog(
           context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Error'),
-            content: Text('Failed to submit: $e'),
-            actions: [
-              TextButton(
-                onPressed: () => NavigationHelper.safePop(context),
-                child: const Text('OK'),
+          builder:
+              (context) => AlertDialog(
+                title: Text('Error'.tr()),
+                content: Text('Failed to submit: $e'.tr()),
+                actions: [
+                  TextButton(
+                    onPressed: () => NavigationHelper.safePop(context),
+                    child: Text('OK'.tr()),
+                  ),
+                ],
               ),
-            ],
-          ),
         );
+      }
+    } finally {
+      if (_isDialogShown) {
+        _dismissLoadingDialog(context);
       }
     }
   }
-
   void _showSuccessDialog(
     BuildContext context, {
     required String quotationNumber,
@@ -265,7 +597,6 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Green checkmark
                 Container(
                   width: 80,
                   height: 80,
@@ -289,7 +620,10 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
                 const Text(
                   'Your quotation number is:',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: AppColors.statusExpired),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppColors.statusExpired,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -307,29 +641,33 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        context.go('/quotes');
-                      },
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      child: Text(AppLocalizations.of(context)!.viewQuotes),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
                     child: ElevatedButton(
                       onPressed: () {
                         Navigator.of(context).pop();
-                        context.go('/premium-details');
+                        final provider = Provider.of<MotorInsuranceProvider>(
+                          context,
+                          listen: false,
+                        );
+                        if (provider.premiumData != null &&
+                            provider.premiumData!.mandatoryCovers != null &&
+                            provider.premiumData!.mandatoryCovers!.isNotEmpty) {
+                          context.go('/premium-details');
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Premium data is not available. Please try again.',
+                              ),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                        }
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
-                      child: const Text('OK'),
+                      child: Text('OK'.tr()),
                     ),
                   ),
                 ],
@@ -338,7 +676,6 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
           ),
     );
   }
-
   Widget _buildSectionHeader(
     BuildContext context,
     String title,
@@ -365,8 +702,6 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
       ),
     );
   }
-
-  // Responsive helper for side-by-side dropdowns (stacks on mobile)
   Widget _buildResponsiveDropdownRow(
     Widget dropdown1,
     Widget dropdown2, {
@@ -374,15 +709,12 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Stack vertically on mobile (< 600px)
         if (constraints.maxWidth < breakpoint) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [dropdown1, const SizedBox(height: 16), dropdown2],
           );
         }
-
-        // Side by side on tablet/desktop
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -394,11 +726,43 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
       },
     );
   }
-
   @override
   Widget build(BuildContext context) {
     return Consumer3<LanguageProvider, ThemeProvider, MotorInsuranceProvider>(
       builder: (context, languageProvider, themeProvider, provider, child) {
+        if (provider.motorDetails != _lastMotorDetails) {
+          _lastMotorDetails = provider.motorDetails;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() {
+                _updateVehicleInfo(provider);
+                _syncControllersWithProvider(provider);
+              });
+            }
+          });
+        }
+        final hasSequenceChanged =
+            provider.sequenceNumber != _lastSequenceNumber;
+        final hasChassisChanged = provider.chassisNumber != _lastChassisNumber;
+        final hasPlateChanged = provider.plateNumberArabic != _lastPlateNumber;
+        final hasSumInsuredChanged =
+            provider.sumInsured != null &&
+            _sumInsuredController.text != provider.sumInsured;
+        if (hasSequenceChanged ||
+            hasChassisChanged ||
+            hasPlateChanged ||
+            hasSumInsuredChanged) {
+          _lastSequenceNumber = provider.sequenceNumber;
+          _lastChassisNumber = provider.chassisNumber;
+          _lastPlateNumber = provider.plateNumberArabic;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() {
+                _syncControllersWithProvider(provider);
+              });
+            }
+          });
+        }
         return Directionality(
           textDirection: languageProvider.textDirection,
           child: Scaffold(
@@ -407,13 +771,14 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
               backgroundColor: AppColors.background,
               elevation: 0,
               actions: const [LanguageToggleButton()],
-              title: Text(AppLocalizations.of(context)!.riskDetails),
+              title: Text('Risk Details'.tr()),
               leading: IconButton(
                 icon: const Icon(Icons.arrow_back),
-                onPressed: () => NavigationHelper.safePop(
-                  context,
-                  fallbackRoute: '/motor-registration',
-                ),
+                onPressed:
+                    () => NavigationHelper.safePop(
+                      context,
+                      fallbackRoute: '/motor-registration',
+                    ),
               ),
             ),
             body: SafeArea(
@@ -421,30 +786,29 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
                 key: _formKey,
                 child: Column(
                   children: [
-                    // Progress Indicator
                     MotorProgressIndicator(currentStep: provider.currentStep),
-                    // Content
                     Expanded(
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                         child: Column(
                           crossAxisAlignment: RtlHelper.getCrossAxisAlignment(
                             context,
                           ),
                           children: [
-                            // Header
-                            _buildHeader(context),
-                            const SizedBox(height: 24),
-                            // Risk Details Dropdowns
-                            _buildRiskDetailsDropdowns(context, provider),
-                            const SizedBox(height: 24),
-                            // Expandable Sections
-                            _buildExpandableSections(context, provider),
+                            if ((provider.isLoadingDetails ||
+                                    provider.motorDetails == null) ||
+                                (provider.isLoadingDropdowns &&
+                                    !provider.isDropdownsReady))
+                              _buildSkeletonUI(context)
+                            else ...[
+                              _buildRiskDetailsDropdowns(context, provider),
+                              const SizedBox(height: 5),
+                              _buildExpandableSections(context, provider),
+                            ],
                           ],
                         ),
                       ),
                     ),
-                    // Navigation Buttons
                     _buildNavigationButtons(context, provider),
                   ],
                 ),
@@ -455,45 +819,136 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
       },
     );
   }
-
-  Widget _buildHeader(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.primary.withOpacity(0.3)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.assessment, color: AppColors.primary, size: 32),
-          const SizedBox(width: 16),
-          Expanded(
+  Widget _buildSkeletonUI(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          elevation: 2,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: Column(
-              crossAxisAlignment: RtlHelper.getCrossAxisAlignment(context),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  AppLocalizations.of(context)!.riskDetails,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
+                ShimmerLoading(
+                  height: 56,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  AppLocalizations.of(context)!.riskDetailsDesc,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ShimmerLoading(
+                            height: 16,
+                            width: 80,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          const SizedBox(height: 8),
+                          ShimmerLoading(
+                            height: 56,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ShimmerLoading(
+                            height: 16,
+                            width: 80,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          const SizedBox(height: 8),
+                          ShimmerLoading(
+                            height: 56,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                ...List.generate(
+                  4,
+                  (index) => Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ShimmerLoading(
+                          height: 16,
+                          width: 100,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        const SizedBox(height: 8),
+                        ShimmerLoading(
+                          height: 56,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 24),
+        ...List.generate(
+          3,
+          (index) => Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Card(
+              elevation: 2,
+              margin: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        ShimmerLoading(
+                          width: 24,
+                          height: 24,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        const SizedBox(width: 12),
+                        ShimmerLoading(
+                          height: 20,
+                          width: 150,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    ShimmerLoading(
+                      height: 56,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
-
   Widget _buildRiskDetailsDropdowns(
     BuildContext context,
     MotorInsuranceProvider provider,
@@ -503,143 +958,241 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: Column(
           crossAxisAlignment: RtlHelper.getCrossAxisAlignment(context),
           children: [
-            const SizedBox(height: 20),
-            // Sum Insured field
             TextFormField(
               controller: _sumInsuredController,
               keyboardType: TextInputType.number,
+              autovalidateMode: AutovalidateMode.disabled,
+              maxLength: 8,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(8),
+              ],
               decoration: InputDecoration(
-                labelText: '${AppLocalizations.of(context)!.sumInsured} *',
-                hintText: AppLocalizations.of(context)!.enterSumInsured,
+                label: FormHelper.buildRequiredLabel(
+                  context,
+                  'Sum Insured'.tr(),
+                ),
+                hintText: 'Enter sum insured amount'.tr(),
                 suffixText: 'SAR',
                 helperText: _getSumInsuredHelperText(),
                 helperMaxLines: 2,
               ),
               onChanged: (value) {
                 provider.setSumInsured(value);
+                _formKey.currentState?.validate();
               },
               validator: (value) {
                 if (value == null || value.isEmpty) {
-                  return 'Sum Insured is required';
+                  return 'Sum Insured is required'.tr();
+                }
+                if (!RegExp(r'^\d+$').hasMatch(value)) {
+                  return 'Amount must contain only digits'.tr();
+                }
+                if (value.length > 8) {
+                  return 'Amount must not exceed 8 digits'.tr();
                 }
                 final numValue = double.tryParse(value);
                 if (numValue == null) {
-                  return 'Please enter a valid amount';
+                  return 'Please enter a valid amount'.tr();
                 }
-
-                // Only validate min/max if we have valid values from API
-                if (_sumInsuredMinValue != null && _sumInsuredMinValue!.isNotEmpty) {
+                if (_sumInsuredMinValue != null &&
+                    _sumInsuredMinValue!.isNotEmpty) {
                   final minValue = double.tryParse(_sumInsuredMinValue!) ?? 0;
                   if (minValue > 0 && numValue < minValue) {
-                    return 'Amount must be at least ${minValue.toStringAsFixed(0)} SAR';
+                    return 'Amount must be at least ${minValue.toStringAsFixed(0)} SAR'
+                        .tr();
                   }
                 }
-
-                if (_sumInsuredMaxValue != null && _sumInsuredMaxValue!.isNotEmpty) {
-                  final maxValue = double.tryParse(_sumInsuredMaxValue!) ?? double.infinity;
+                if (_sumInsuredMaxValue != null &&
+                    _sumInsuredMaxValue!.isNotEmpty) {
+                  final maxValue =
+                      double.tryParse(_sumInsuredMaxValue!) ?? double.infinity;
                   if (maxValue != double.infinity && numValue > maxValue) {
-                    return 'Amount must be at most ${maxValue.toStringAsFixed(0)} SAR';
+                    return 'Amount must be at most ${maxValue.toStringAsFixed(0)} SAR'
+                        .tr();
                   }
                 }
-
                 return null;
               },
             ),
             const SizedBox(height: 16),
-            // Policy Effective Date field
-            HijriDatePicker(
+            GregorianDatePicker(
               initialValue: provider.policyEffectiveDate,
-              label: '${AppLocalizations.of(context)!.policyEffectiveDate} *',
-              hint: AppLocalizations.of(context)!.selectPolicyEffectiveDate,
+              label: 'Policy Effective Date'.tr(),
+              hint: 'dd/mm/yyyy',
+              isRequired: true,
+              errorText:
+                  _hasAttemptedSubmit &&
+                          (provider.policyEffectiveDate == null ||
+                              provider.policyEffectiveDate!.isEmpty)
+                      ? 'Policy Effective Date is required'
+                      : null,
               onChanged: (value) {
                 provider.setPolicyEffectiveDate(value);
               },
             ),
             const SizedBox(height: 16),
-            // Row 1 - Repair Type + Deductible Type
             _buildResponsiveDropdownRow(
-              MaterialDropdown(
+              BottomSheetDropdown(
                 items: provider.repairTypes,
                 selectedValue: provider.selectedRepairType,
-                label: '${AppLocalizations.of(context)!.repairType} *',
-                hint: AppLocalizations.of(context)!.selectRepairType,
-                isLoading: provider.isLoadingDropdowns,
+                label: 'Repair Type'.tr(),
+                hint: 'Select repair type'.tr(),
+                isRequired: true,
+                isLoading:
+                    provider.isLoadingDropdowns || !provider.isDropdownsReady,
+                errorText:
+                    _hasAttemptedSubmit &&
+                            (provider.selectedRepairType == null ||
+                                provider.selectedRepairType!.isEmpty)
+                        ? 'Repair Type is required'.tr()
+                        : null,
                 onChanged: (value) {
                   provider.setRepairType(value);
                 },
                 language: Provider.of<LanguageProvider>(context).language,
               ),
-              MaterialDropdown(
+              BottomSheetDropdown(
                 items: _getFilteredDeductibles(provider),
                 selectedValue: provider.selectedDeductibleType,
-                label: '${AppLocalizations.of(context)!.deductibleType} *',
-                hint: _getFilteredDeductibles(provider).isEmpty
-                    ? 'No deductibles available'
-                    : AppLocalizations.of(context)!.selectDeductibleType,
-                isLoading: provider.isLoadingDropdowns,
-                isEnabled: !provider.isLoadingDropdowns &&
-                    _getFilteredDeductibles(provider).isNotEmpty,
+                label: 'Deductible Type'.tr(),
+                hint:
+                    provider.selectedRepairType == null
+                        ? 'Select repair type first'.tr()
+                        : _getFilteredDeductibles(provider).isEmpty
+                        ? provider.sumInsured == null ||
+                                provider.sumInsured!.isEmpty
+                            ? 'Enter sum insured to see options'.tr()
+                            : 'No deductibles available'.tr()
+                        : 'Select deductible type'.tr(),
+                isRequired: true,
+                isLoading:
+                    provider.isLoadingDropdowns || !provider.isDropdownsReady,
+                isEnabled: provider.selectedRepairType != null,
+                errorText:
+                    _hasAttemptedSubmit &&
+                            provider.selectedRepairType != null &&
+                            (provider.selectedDeductibleType == null ||
+                                provider.selectedDeductibleType!.isEmpty)
+                        ? 'Deductible Type is required'.tr()
+                        : null,
                 onChanged: (value) => provider.setDeductibleType(value),
                 language: Provider.of<LanguageProvider>(context).language,
               ),
             ),
             const SizedBox(height: 16),
-            // Row 2 - Vehicle Kept at Night + Years Saudi License
             _buildResponsiveDropdownRow(
-              MaterialDropdown(
+              BottomSheetDropdown(
                 items: provider.vehicleKeptOptions,
                 selectedValue: provider.selectedVehicleKeptAtNight,
-                label: AppLocalizations.of(context)!.vehicleKeptAtNight,
-                hint: AppLocalizations.of(context)!.selectVehicleKeptAtNight,
-                isLoading: provider.isLoadingDropdowns,
-                onChanged: (value) => provider.setVehicleKeptAtNight(value),
+                label: 'Vehicle Kept At Night'.tr(),
+                hint: 'Select where vehicle is kept'.tr(),
+                isRequired: true,
+                isLoading:
+                    provider.isLoadingDropdowns || !provider.isDropdownsReady,
+                onChanged: (value) {
+                  provider.setVehicleKeptAtNight(value);
+                  _formKey.currentState?.validate();
+                },
                 language: Provider.of<LanguageProvider>(context).language,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Vehicle Kept at Night is required'.tr();
+                  }
+                  return null;
+                },
+                errorText:
+                    _hasAttemptedSubmit &&
+                            (provider.selectedVehicleKeptAtNight == null ||
+                                provider.selectedVehicleKeptAtNight!.isEmpty)
+                        ? 'Vehicle Kept at Night is required'.tr()
+                        : null,
               ),
-              MaterialDropdown(
+              BottomSheetDropdown(
                 items: provider.yearsOfLicense,
                 selectedValue: provider.selectedYearsSaudiLicense,
-                label: AppLocalizations.of(context)!.yearsSaudiLicense,
-                hint: AppLocalizations.of(context)!.selectYearsSaudiLicense,
-                isLoading: provider.isLoadingDropdowns,
-                onChanged: (value) => provider.setYearsSaudiLicense(value),
+                label: 'No of Years Saudi License Held'.tr(),
+                hint: 'Select years of license'.tr(),
+                isRequired: true,
+                isLoading:
+                    provider.isLoadingDropdowns || !provider.isDropdownsReady,
+                onChanged: (value) {
+                  provider.setYearsSaudiLicense(value);
+                  _formKey.currentState?.validate();
+                },
                 language: Provider.of<LanguageProvider>(context).language,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'No of Years Saudi License Held is required'.tr();
+                  }
+                  return null;
+                },
+                errorText:
+                    _hasAttemptedSubmit &&
+                            (provider.selectedYearsSaudiLicense == null ||
+                                provider.selectedYearsSaudiLicense!.isEmpty)
+                        ? 'No of Years Saudi License Held is required'.tr()
+                        : null,
               ),
             ),
             const SizedBox(height: 16),
-            // Row 3 - Education Level + Profession
             _buildResponsiveDropdownRow(
-              MaterialDropdown(
+              BottomSheetDropdown(
                 items: provider.educationLevels,
                 selectedValue: provider.selectedEducationLevel,
-                label: AppLocalizations.of(context)!.educationLevel,
-                hint: AppLocalizations.of(context)!.selectEducationLevel,
-                isLoading: provider.isLoadingDropdowns,
+                label: 'Education Level'.tr(),
+                hint: 'Select education level'.tr(),
+                isLoading:
+                    provider.isLoadingDropdowns || !provider.isDropdownsReady,
                 onChanged: (value) => provider.setEducationLevel(value),
                 language: Provider.of<LanguageProvider>(context).language,
               ),
-              MaterialDropdown(
+              BottomSheetDropdown(
                 items: provider.professions,
                 selectedValue: provider.selectedProfession,
-                label: AppLocalizations.of(context)!.profession,
-                hint: AppLocalizations.of(context)!.selectProfession,
-                isLoading: provider.isLoadingDropdowns,
+                label: 'Profession'.tr(),
+                hint: 'Select Profession'.tr(),
+                isLoading:
+                    provider.isLoadingDropdowns || !provider.isDropdownsReady,
                 onChanged: (value) => provider.setProfession(value),
                 language: Provider.of<LanguageProvider>(context).language,
               ),
             ),
             const SizedBox(height: 16),
-            // Marital Status
-            MaterialDropdown(
+            BottomSheetDropdown(
               items: provider.maritalStatusList,
               selectedValue: provider.selectedMaritalStatus,
-              label: AppLocalizations.of(context)!.maritalStatus,
-              hint: AppLocalizations.of(context)!.selectMaritalStatus,
-              isLoading: provider.isLoadingDropdowns,
-              onChanged: (value) => provider.setMaritalStatus(value),
+              label: 'Marital Status'.tr(),
+              hint: 'Select marital status'.tr(),
+              isRequired: true,
+              isLoading:
+                  provider.isLoadingDropdowns || !provider.isDropdownsReady,
+              errorText:
+                  _hasAttemptedSubmit &&
+                          (provider.selectedMaritalStatus == null ||
+                              provider.selectedMaritalStatus!.isEmpty)
+                      ? (Provider.of<LanguageProvider>(
+                                context,
+                                listen: false,
+                              ).language ==
+                              'ar'
+                          ? 'Marital Status is required'.tr()
+                          : 'Marital Status is required'.tr())
+                      : null,
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Marital Status is required'.tr();
+                }
+                return null;
+              },
+              onChanged: (value) {
+                provider.setMaritalStatus(value);
+                _formKey.currentState?.validate();
+              },
               language: Provider.of<LanguageProvider>(context).language,
             ),
           ],
@@ -647,14 +1200,12 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
       ),
     );
   }
-
   Widget _buildExpandableSections(
     BuildContext context,
     MotorInsuranceProvider provider,
   ) {
     return Column(
       children: [
-        // Vehicle Details
         Card(
           elevation: 2,
           margin: const EdgeInsets.only(bottom: 16),
@@ -662,14 +1213,13 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
             borderRadius: BorderRadius.circular(16),
           ),
           child: ExpandableSection(
-            title: AppLocalizations.of(context)!.vehicleDetails,
+            title: 'Vehicle Details'.tr(),
             icon: Icons.directions_car,
             initiallyExpanded: false,
             margin: EdgeInsets.zero,
             child: _buildVehicleDetailsForm(context, provider),
           ),
         ),
-        // Driver Information
         Card(
           elevation: 2,
           margin: const EdgeInsets.only(bottom: 16),
@@ -677,14 +1227,13 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
             borderRadius: BorderRadius.circular(16),
           ),
           child: ExpandableSection(
-            title: AppLocalizations.of(context)!.driverInformation,
+            title: 'Driver Information'.tr(),
             icon: Icons.person,
             initiallyExpanded: false,
             margin: EdgeInsets.zero,
             child: _buildDriverInformationForm(context, provider),
           ),
         ),
-        // Additional Drivers
         Card(
           elevation: 2,
           margin: const EdgeInsets.only(bottom: 16),
@@ -692,7 +1241,7 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
             borderRadius: BorderRadius.circular(16),
           ),
           child: ExpandableSection(
-            title: AppLocalizations.of(context)!.additionalDrivers,
+            title: 'Additional Drivers'.tr(),
             icon: Icons.group_add,
             initiallyExpanded: false,
             margin: EdgeInsets.zero,
@@ -702,182 +1251,752 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
       ],
     );
   }
-
   Widget _buildVehicleDetailsForm(
     BuildContext context,
     MotorInsuranceProvider provider,
   ) {
+    final shouldEnableFields = !_makeModelFromService;
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: RtlHelper.getCrossAxisAlignment(context),
         children: [
-          // Make and Model Row
           _buildResponsiveDropdownRow(
-            MaterialDropdown(
-              items: provider.vehicleMakes,
-              selectedValue: provider.selectedMake,
-              label: AppLocalizations.of(context)!.make,
-              hint: AppLocalizations.of(context)!.selectMake,
-              isLoading: provider.isLoadingDropdowns,
-              isEnabled: !_makeModelFromService,
-              onChanged: (value) => provider.setMake(value),
-              language: Provider.of<LanguageProvider>(context).language,
-            ),
-            MaterialDropdown(
-              items: _getFilteredModels(provider),
-              selectedValue: provider.selectedModel,
-              label: AppLocalizations.of(context)!.model,
-              hint: AppLocalizations.of(context)!.selectModel,
-              isEnabled: provider.selectedMake != null &&
-                  !provider.isLoadingDropdowns &&
-                  !_makeModelFromService,
-              isLoading: provider.isLoadingDropdowns,
-              onChanged: (value) => provider.setModel(value),
-              language: Provider.of<LanguageProvider>(context).language,
-            ),
-          ),
-          const SizedBox(height: 16),
-          // Vehicle Type and Color Row
-          _buildResponsiveDropdownRow(
-            MaterialDropdown(
-              items: _getFilteredVehicleTypes(provider),
-              selectedValue: provider.selectedVehicleType,
-              label: AppLocalizations.of(context)!.vehicleType,
-              hint: AppLocalizations.of(context)!.selectVehicleType,
-              isLoading: provider.isLoadingDropdowns,
-              isEnabled: provider.selectedModel != null &&
-                  !provider.isLoadingDropdowns,
-              onChanged: (value) => provider.setVehicleType(value),
-              language: Provider.of<LanguageProvider>(context).language,
-            ),
-            MaterialDropdown(
-              items: provider.vehicleColors,
-              selectedValue: provider.selectedColor,
-              label: AppLocalizations.of(context)!.color,
-              hint: AppLocalizations.of(context)!.selectColor,
-              isLoading: provider.isLoadingDropdowns,
-              onChanged: (value) => provider.setColor(value),
-              language: Provider.of<LanguageProvider>(context).language,
-            ),
-          ),
-          const SizedBox(height: 16),
-          // Model Year and Plate Number Row
-          _buildResponsiveDropdownRow(
-            MaterialDropdown(
-              items: provider.modelYears,
-              selectedValue: provider.selectedModelYear,
-              label: AppLocalizations.of(context)!.modelYear,
-              hint: AppLocalizations.of(context)!.selectModelYear,
-              isEnabled: true,
-              isLoading: provider.isLoadingDropdowns,
-              onChanged: (value) {
-                if (value != null) {
-                  provider.setModelYear(value);
+            Builder(
+              builder: (context) {
+                final language =
+                    Provider.of<LanguageProvider>(context).language;
+                final isCustomIdFlow = !provider.isSerialNumberTab;
+                final vehicleInfo = provider.motorDetails?.vehicleInfo;
+                final hasVehicleInfoFromBackend =
+                    vehicleInfo != null &&
+                    vehicleInfo.makeCode != null &&
+                    vehicleInfo.makeCode!.isNotEmpty &&
+                    vehicleInfo.modelCode != null &&
+                    vehicleInfo.modelCode!.isNotEmpty;
+                final isMakeRequired =
+                    isCustomIdFlow && !hasVehicleInfoFromBackend;
+                if (provider.shouldShowMakeDropdown) {
+                  return BottomSheetDropdown(
+                    items: provider.vehicleMakes,
+                    selectedValue: provider.selectedMake,
+                    label: 'Make'.tr(),
+                    hint: 'Select vehicle make'.tr(),
+                    isRequired: isMakeRequired,
+                    isEnabled: true,
+                    isLoading:
+                        !provider.isDropdownsReady ||
+                        (provider.vehicleMakes.isEmpty &&
+                            !provider.isDropdownsReady),
+                    errorText:
+                        _makeValidationError ??
+                        (_hasAttemptedSubmit &&
+                                isMakeRequired &&
+                                (provider.selectedMake == null ||
+                                    provider.selectedMake!.isEmpty)
+                            ? 'Make is required'.tr()
+                            : null),
+                    onLoadData: () => provider.loadMakesFirst(context),
+                    onChanged: (value) {
+                      provider.setMake(value);
+                      if (value != null) {
+                        provider.loadModelsIfNeeded();
+                      }
+                      setState(() {
+                        _makeValidationError = _validateMake(provider);
+                        _modelValidationError = _validateModel(provider);
+                      });
+                    },
+                    language: language,
+                  );
+                } else {
+                  final makeDescription =
+                      provider.getMakeDescriptionFromApi(language) ?? 'N/A';
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (isMakeRequired)
+                        FormHelper.buildRequiredLabel(context, 'Make'.tr())
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            'Make'.tr(),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: AppColors.textSecondary),
+                          ),
+                        ),
+                      TextFormField(
+                        key: ValueKey(
+                          'make_${makeDescription}_${provider.selectedMake}',
+                        ),
+                        initialValue: makeDescription,
+                        enabled: false,
+                        decoration: InputDecoration(
+                          hintText: 'Make'.tr(),
+                          prefixIcon: const Icon(Icons.directions_car),
+                          suffixIcon: const Icon(
+                            Icons.lock,
+                            color: AppColors.textSecondary,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: AppColors.border),
+                          ),
+                          disabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: AppColors.border),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
                 }
               },
-              language: Provider.of<LanguageProvider>(context).language,
             ),
-            TextFormField(
-              controller: _plateNumberArabicController,
-              onChanged: (value) => provider.setPlateNumberArabic(value),
-              decoration: InputDecoration(
-                labelText: AppLocalizations.of(context)!.plateNumberArabic,
-                hintText: AppLocalizations.of(context)!.enterPlateNumberArabic,
-                prefixIcon: const Icon(Icons.confirmation_number),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: AppColors.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.borderFocused),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-              ),
+            Builder(
+              builder: (context) {
+                final language =
+                    Provider.of<LanguageProvider>(context).language;
+                final isCustomIdFlow = !provider.isSerialNumberTab;
+                final vehicleInfo = provider.motorDetails?.vehicleInfo;
+                final hasVehicleInfoFromBackend =
+                    vehicleInfo != null &&
+                    vehicleInfo.makeCode != null &&
+                    vehicleInfo.makeCode!.isNotEmpty &&
+                    vehicleInfo.modelCode != null &&
+                    vehicleInfo.modelCode!.isNotEmpty;
+                final isModelRequired =
+                    isCustomIdFlow && !hasVehicleInfoFromBackend;
+                if (provider.shouldShowModelDropdown) {
+                  final hasMake =
+                      provider.selectedMake != null ||
+                      provider.motorDetails?.vehicleInfo?.makeCode != null;
+                  return BottomSheetDropdown(
+                    items: _getFilteredModels(provider),
+                    selectedValue: provider.selectedModel,
+                    label: 'Model'.tr(),
+                    hint:
+                        !hasMake
+                            ? 'Select make first'.tr()
+                            : 'Select vehicle model'.tr(),
+                    isRequired: isModelRequired,
+                    isEnabled:
+                        provider.shouldShowModelDropdown
+                            ? hasMake
+                            : shouldEnableFields,
+                    isLoading:
+                        provider.isLoadingDropdowns ||
+                        !provider.isDropdownsReady,
+                    errorText:
+                        _modelValidationError ??
+                        (_hasAttemptedSubmit &&
+                                isModelRequired &&
+                                (provider.selectedModel == null ||
+                                    provider.selectedModel!.isEmpty)
+                            ? 'Model is required'.tr()
+                            : null),
+                    onChanged: (value) {
+                      provider.setModel(value);
+                      setState(() {
+                        _modelValidationError = _validateModel(provider);
+                      });
+                    },
+                    language: language,
+                  );
+                } else {
+                  final modelDescription =
+                      provider.getModelDescriptionFromApi(language) ?? 'N/A';
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (isModelRequired)
+                        FormHelper.buildRequiredLabel(context, 'Model'.tr())
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            'Model'.tr(),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: AppColors.textSecondary),
+                          ),
+                        ),
+                      TextFormField(
+                        key: ValueKey(
+                          'model_${modelDescription}_${provider.selectedModel}',
+                        ),
+                        initialValue: modelDescription,
+                        enabled: false,
+                        decoration: InputDecoration(
+                          hintText: 'Model'.tr(),
+                          prefixIcon: const Icon(Icons.directions_car),
+                          suffixIcon: const Icon(
+                            Icons.lock,
+                            color: AppColors.textSecondary,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: AppColors.border),
+                          ),
+                          disabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: AppColors.border),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+              },
             ),
           ),
           const SizedBox(height: 16),
-          // Sequence Number and Chassis Number Row
           _buildResponsiveDropdownRow(
-            TextFormField(
-              controller: _sequenceNumberController,
-              onChanged: (value) => provider.setSequenceNumber(value),
-              decoration: InputDecoration(
-                labelText: AppLocalizations.of(context)!.sequenceNumber,
-                hintText: AppLocalizations.of(context)!.enterSequenceNumber,
-                prefixIcon: const Icon(Icons.numbers),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: AppColors.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.borderFocused),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-              ),
+            Builder(
+              builder: (context) {
+                final language =
+                    Provider.of<LanguageProvider>(context).language;
+                String? vehicleTypeDesc = provider
+                    .getVehicleTypeDescriptionFromApi(language);
+                if (vehicleTypeDesc == null || vehicleTypeDesc.isEmpty) {
+                  vehicleTypeDesc =
+                      provider.selectedVehicleType != null
+                          ? provider.getVehicleTypeDescription(
+                            provider.selectedVehicleType,
+                            language,
+                          )
+                          : null;
+                }
+                final isCustomIdFlow = !provider.isSerialNumberTab;
+                final vehicleInfo = provider.motorDetails?.vehicleInfo;
+                final hasVehicleInfoFromBackend =
+                    vehicleInfo != null &&
+                    vehicleInfo.makeCode != null &&
+                    vehicleInfo.makeCode!.isNotEmpty &&
+                    vehicleInfo.modelCode != null &&
+                    vehicleInfo.modelCode!.isNotEmpty;
+                final isVehicleTypeRequired =
+                    isCustomIdFlow && !hasVehicleInfoFromBackend;
+                if (provider.shouldShowVehicleTypeDropdown) {
+                  final hasModel =
+                      provider.selectedModel != null ||
+                      provider.motorDetails?.vehicleInfo?.modelCode != null;
+                  return BottomSheetDropdown(
+                    items: _getFilteredVehicleTypes(provider),
+                    selectedValue: provider.selectedVehicleType,
+                    label: 'Vehicle Type'.tr(),
+                    hint:
+                        !hasModel
+                            ? 'Select model first'.tr()
+                            : 'Select vehicle type'.tr(),
+                    isRequired: isVehicleTypeRequired,
+                    isEnabled:
+                        provider.shouldShowVehicleTypeDropdown
+                            ? hasModel
+                            : shouldEnableFields,
+                    isLoading:
+                        provider.isLoadingDropdowns ||
+                        !provider.isDropdownsReady,
+                    errorText:
+                        _hasAttemptedSubmit &&
+                                isVehicleTypeRequired &&
+                                (provider.selectedVehicleType == null ||
+                                    provider.selectedVehicleType!.isEmpty)
+                            ? 'Vehicle Type is required'.tr()
+                            : null,
+                    onChanged: (value) => provider.setVehicleType(value),
+                    language: language,
+                  );
+                } else {
+                  final finalVehicleTypeDesc =
+                      vehicleTypeDesc ?? provider.selectedVehicleType ?? 'N/A';
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (isVehicleTypeRequired)
+                        FormHelper.buildRequiredLabel(
+                          context,
+                          'Vehicle Type'.tr(),
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            'Vehicle Type'.tr(),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: AppColors.textSecondary),
+                          ),
+                        ),
+                      TextFormField(
+                        key: ValueKey(
+                          'vehicle_type_${finalVehicleTypeDesc}_${provider.selectedVehicleType}_${provider.selectedModel}',
+                        ),
+                        initialValue: finalVehicleTypeDesc,
+                        enabled: false,
+                        decoration: InputDecoration(
+                          hintText: 'Vehicle Type'.tr(),
+                          prefixIcon: const Icon(Icons.directions_car),
+                          suffixIcon: const Icon(
+                            Icons.lock,
+                            color: AppColors.textSecondary,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: AppColors.border),
+                          ),
+                          disabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: AppColors.border),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+              },
             ),
-            TextFormField(
-              controller: _chassisNumberController,
-              onChanged: (value) => provider.setChassisNumber(value),
-              decoration: InputDecoration(
-                labelText: AppLocalizations.of(context)!.chassisNumber,
-                hintText: AppLocalizations.of(context)!.enterChassisNumber,
-                prefixIcon: const Icon(Icons.fingerprint),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+            Builder(
+              builder: (context) {
+                final language =
+                    Provider.of<LanguageProvider>(context).language;
+                final isCustomIdFlow = !provider.isSerialNumberTab;
+                final vehicleInfo = provider.motorDetails?.vehicleInfo;
+                final hasVehicleInfoFromBackend =
+                    vehicleInfo != null &&
+                    vehicleInfo.makeCode != null &&
+                    vehicleInfo.makeCode!.isNotEmpty &&
+                    vehicleInfo.modelCode != null &&
+                    vehicleInfo.modelCode!.isNotEmpty;
+                final isColorRequired =
+                    isCustomIdFlow && !hasVehicleInfoFromBackend;
+                if (provider.shouldShowColorDropdown) {
+                  return BottomSheetDropdown(
+                    items: provider.vehicleColors,
+                    selectedValue: provider.selectedColor,
+                    label: 'Color'.tr(),
+                    hint: 'Select vehicle color'.tr(),
+                    isRequired: isColorRequired,
+                    isEnabled: true,
+                    isLoading:
+                        provider.isLoadingDropdowns ||
+                        !provider.isDropdownsReady,
+                    errorText:
+                        _colorValidationError ??
+                        (_hasAttemptedSubmit &&
+                                isColorRequired &&
+                                (provider.selectedColor == null ||
+                                    provider.selectedColor!.isEmpty)
+                            ? 'Color is required'.tr()
+                            : null),
+                    onChanged: (value) {
+                      provider.setColor(value);
+                      setState(() {
+                        _colorValidationError = _validateColor(provider);
+                      });
+                    },
+                    language: language,
+                  );
+                } else {
+                  final colorDescription =
+                      provider.getColorDescriptionFromApi(language) ?? 'N/A';
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (isColorRequired)
+                        FormHelper.buildRequiredLabel(context, 'Color'.tr())
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            'Color'.tr(),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: AppColors.textSecondary),
+                          ),
+                        ),
+                      TextFormField(
+                        key: ValueKey(
+                          'color_${colorDescription}_${provider.selectedColor}',
+                        ),
+                        initialValue: colorDescription,
+                        enabled: false,
+                        decoration: InputDecoration(
+                          hintText: 'Color'.tr(),
+                          prefixIcon: const Icon(Icons.color_lens),
+                          suffixIcon: const Icon(
+                            Icons.lock,
+                            color: AppColors.textSecondary,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: AppColors.border),
+                          ),
+                          disabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: AppColors.border),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
+          _buildResponsiveDropdownRow(
+            Builder(
+              builder: (context) {
+                final isCustomIdFlow = !provider.isSerialNumberTab;
+                final isModelYearEnabled =
+                    isCustomIdFlow ? false : shouldEnableFields;
+                final vehicleInfoForYear = provider.motorDetails?.vehicleInfo;
+                final hasVehicleInfoForYear =
+                    vehicleInfoForYear != null &&
+                    vehicleInfoForYear.makeCode != null &&
+                    vehicleInfoForYear.makeCode!.isNotEmpty &&
+                    vehicleInfoForYear.modelCode != null &&
+                    vehicleInfoForYear.modelCode!.isNotEmpty;
+                final isRequired = isCustomIdFlow && !hasVehicleInfoForYear;
+                return BottomSheetDropdown(
+                  items: provider.modelYears,
+                  selectedValue: provider.selectedModelYear,
+                  label: 'Model Year'.tr(),
+                  hint: 'Select model year'.tr(),
+                  isRequired: isRequired,
+                  isEnabled: isModelYearEnabled,
+                  isLoading:
+                      provider.isLoadingDropdowns || !provider.isDropdownsReady,
+                  onChanged: (value) {
+                    if (value != null) {
+                      provider.setModelYear(value);
+                    }
+                  },
+                  language: Provider.of<LanguageProvider>(context).language,
+                );
+              },
+            ),
+            Builder(
+              builder: (context) {
+                final isCustomIdFlow = !provider.isSerialNumberTab;
+                final isPlateNumberEnabled =
+                    isCustomIdFlow ? false : shouldEnableFields;
+                return TextFormField(
+                  controller: _plateNumberArabicController,
+                  enabled: isPlateNumberEnabled,
+                  decoration: InputDecoration(
+                    labelText: 'Plate Number'.tr(),
+                    hintText: 'Enter plate number'.tr(),
+                    prefixIcon: const Icon(Icons.confirmation_number),
+                    suffixIcon: const Icon(
+                      Icons.lock,
+                      color: AppColors.textSecondary,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    disabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
+          Builder(
+            builder: (context) {
+              final language = Provider.of<LanguageProvider>(context).language;
+              final usagePurposeCode =
+                  provider.motorDetails?.vehicleInfo?.usagePurposeCode;
+              final usagePurposeDesc =
+                  usagePurposeCode != null
+                      ? provider.getUsagePurposeDescription(
+                        usagePurposeCode,
+                        language,
+                      )
+                      : null;
+              return TextFormField(
+                key: ValueKey('usage_purpose_${usagePurposeCode ?? 'none'}'),
+                initialValue: usagePurposeDesc ?? usagePurposeCode ?? 'N/A',
+                enabled: false,
+                decoration: InputDecoration(
+                  labelText: 'Usage Type'.tr(),
+                  hintText: 'Usage Type'.tr(),
+                  prefixIcon: const Icon(Icons.drive_eta),
+                  suffixIcon: const Icon(
+                    Icons.lock,
+                    color: AppColors.textSecondary,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: AppColors.border),
+                  ),
+                  disabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: AppColors.border),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: AppColors.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.borderFocused),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-              ),
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+          _buildResponsiveDropdownRow(
+            Builder(
+              builder: (context) {
+                final isCustomIdFlow = !provider.isSerialNumberTab;
+                final labelText =
+                    isCustomIdFlow ? 'Custom ID'.tr() : 'Sequence Number'.tr();
+                final hintText =
+                    isCustomIdFlow
+                        ? 'Enter custom ID (10 digits)'.tr()
+                        : 'Enter sequence number'.tr();
+                final isFieldEnabled =
+                    isCustomIdFlow ? false : shouldEnableFields;
+                return TextFormField(
+                  controller: _sequenceNumberController,
+                  enabled: isFieldEnabled,
+                  decoration: InputDecoration(
+                    labelText: labelText,
+                    hintText: hintText,
+                    prefixIcon: const Icon(Icons.numbers),
+                    suffixIcon: const Icon(
+                      Icons.lock,
+                      color: AppColors.textSecondary,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    disabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                );
+              },
+            ),
+            Builder(
+              builder: (context) {
+                final isCustomIdFlow = !provider.isSerialNumberTab;
+                final isChassisNumberEnabled =
+                    isCustomIdFlow ? false : shouldEnableFields;
+                return TextFormField(
+                  controller: _chassisNumberController,
+                  enabled: isChassisNumberEnabled,
+                  decoration: InputDecoration(
+                    labelText: 'Chassis Number'.tr(),
+                    hintText: 'Enter chassis number'.tr(),
+                    prefixIcon: const Icon(Icons.fingerprint),
+                    suffixIcon: const Icon(
+                      Icons.lock,
+                      color: AppColors.textSecondary,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    disabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ],
       ),
     );
   }
-
   Widget _buildDriverInformationForm(
     BuildContext context,
     MotorInsuranceProvider provider,
   ) {
+    final language = Provider.of<LanguageProvider>(context).language;
+    final driverNameEng = provider.getCurrentDriverNameEng();
+    final driverNameAr = provider.getCurrentDriverNameAr();
+    final driverDob = provider.getCurrentDriverDob();
+    final driverGenderCode = provider.getCurrentDriverGenderCode();
+    final driverNationalityCode = provider.getCurrentDriverNationalityCode();
+    final driverAge = provider.getCurrentDriverAge();
+    final driverMaritalStatusCode = provider.getCurrentDriverMaritalStatus();
+    final driverIdCityCode = provider.getCurrentDriverIdCityCode();
+    if (driverDob != null && driverDob.isNotEmpty) {
+      AppLogger.d('🔍 [RISK_DETAILS] Driver DOB: $driverDob');
+      AppLogger.d('🔍 [RISK_DETAILS] Calculated Age: $driverAge');
+      AppLogger.d('🔍 [RISK_DETAILS] Insurance ID: ${provider.insuranceId}');
+    }
+    final driverGender =
+        driverGenderCode != null
+            ? provider.getGenderDescription(driverGenderCode, language)
+            : null;
+    final driverNationality =
+        driverNationalityCode != null
+            ? provider.getNationalityDescription(
+              driverNationalityCode,
+              language,
+            )
+            : null;
+    final driverMaritalStatus =
+        driverMaritalStatusCode != null
+            ? provider.getMaritalStatusDescription(
+              driverMaritalStatusCode,
+              language,
+            )
+            : null;
+    final driverCity =
+        driverIdCityCode != null
+            ? provider.getCityDescription(driverIdCityCode, language)
+            : null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && driverNameEng != null && driverNameEng.isNotEmpty) {
+        if (_driverNameController.text != driverNameEng) {
+          _driverNameController.text = driverNameEng;
+        }
+      }
+    });
+    final driverKey =
+        provider.isUsingAdditionalDriver
+            ? 'driver_${provider.additionalDriverInfo?.driverId ?? 'none'}'
+            : 'driver_insured_${provider.motorDetails?.insuredInfo?.insuredIdNo ?? 'none'}';
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: RtlHelper.getCrossAxisAlignment(context),
         children: [
-          // Driver Name and Date of Birth Row (read-only)
+          TextFormField(
+            key: ValueKey('driver_name_eng_$driverKey'),
+            controller: _driverNameController,
+            enabled: false,
+            decoration: InputDecoration(
+              labelText: '${'Driver Name'.tr()} (English)',
+              hintText: 'Enter driver name'.tr(),
+              prefixIcon: const Icon(Icons.person),
+              suffixIcon: const Icon(
+                Icons.lock,
+                color: AppColors.textSecondary,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.borderFocused),
+              ),
+              disabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.border),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            key: ValueKey('driver_name_ar_$driverKey'),
+            initialValue: driverNameAr,
+            enabled: false,
+            decoration: InputDecoration(
+              labelText: '${'Driver Name'.tr()} (Arabic)',
+              hintText: 'Driver name in Arabic'.tr(),
+              prefixIcon: const Icon(Icons.person_outline),
+              suffixIcon: const Icon(
+                Icons.lock,
+                color: AppColors.textSecondary,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.border),
+              ),
+              disabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.border),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           _buildResponsiveDropdownRow(
             TextFormField(
-              controller: _driverNameController,
+              key: ValueKey('driver_dob_$driverKey'),
+              initialValue: driverDob,
               enabled: false,
+              keyboardType: TextInputType.number,
+              inputFormatters: [DateInputFormatter()],
               decoration: InputDecoration(
-                labelText: AppLocalizations.of(context)!.driverName,
-                hintText: AppLocalizations.of(context)!.enterDriverName,
-                prefixIcon: const Icon(Icons.person),
+                labelText: 'Date of Birth'.tr(),
+                hintText: 'Select date of birth'.tr(),
+                prefixIcon: const Icon(Icons.calendar_today_outlined),
                 suffixIcon: const Icon(
                   Icons.lock,
                   color: AppColors.textSecondary,
@@ -889,9 +2008,34 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: AppColors.border),
                 ),
-                focusedBorder: OutlineInputBorder(
+                disabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.borderFocused),
+                  borderSide: BorderSide(color: AppColors.border),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+              ),
+            ),
+            TextFormField(
+              key: ValueKey('driver_gender_$driverKey'),
+              initialValue: driverGender ?? driverGenderCode ?? 'N/A',
+              enabled: false,
+              decoration: InputDecoration(
+                labelText: 'Gender'.tr(),
+                hintText: 'Gender'.tr(),
+                prefixIcon: const Icon(Icons.person_outline),
+                suffixIcon: const Icon(
+                  Icons.lock,
+                  color: AppColors.textSecondary,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: AppColors.border),
                 ),
                 disabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -903,49 +2047,164 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
                 ),
               ),
             ),
-            HijriDatePicker(
-              initialValue: provider.selectedDriverDob,
-              label: AppLocalizations.of(context)!.dateOfBirth,
-              hint: AppLocalizations.of(context)!.selectDob,
-              onChanged: null,
-              isEnabled: false,
+          ),
+          const SizedBox(height: 16),
+          _buildResponsiveDropdownRow(
+            TextFormField(
+              key: ValueKey('driver_nationality_$driverKey'),
+              initialValue: driverNationality ?? driverNationalityCode ?? 'N/A',
+              enabled: false,
+              decoration: InputDecoration(
+                labelText: 'Nationality'.tr(),
+                hintText: 'Nationality'.tr(),
+                prefixIcon: const Icon(Icons.flag),
+                suffixIcon: const Icon(
+                  Icons.lock,
+                  color: AppColors.textSecondary,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: AppColors.border),
+                ),
+                disabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: AppColors.border),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+              ),
+            ),
+            Builder(
+              builder: (context) {
+                final calculatedAge = provider.getCurrentDriverAge();
+                final displayAge =
+                    calculatedAge ??
+                    (driverDob != null && driverDob.isNotEmpty ? 'N/A' : null);
+                return TextFormField(
+                  key: ValueKey(
+                    'driver_age_${driverKey}_${driverDob ?? 'no_dob'}_${calculatedAge ?? 'no_age'}',
+                  ),
+                  initialValue: displayAge,
+                  enabled: false,
+                  decoration: InputDecoration(
+                    labelText: 'Driver Age'.tr(),
+                    hintText: 'Driver Age'.tr(),
+                    prefixIcon: const Icon(Icons.cake),
+                    suffixIcon: const Icon(
+                      Icons.lock,
+                      color: AppColors.textSecondary,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    disabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                );
+              },
             ),
           ),
           const SizedBox(height: 16),
-          // License Expiry Date and Relation Row
-          _buildResponsiveDropdownRow(
-            HijriDatePicker(
-              initialValue: provider.selectedLicenseExpiry,
-              label: AppLocalizations.of(context)!.licenseExpiryDate,
-              hint: AppLocalizations.of(context)!.selectLicenseExpiry,
-              onChanged: (value) => provider.setLicenseExpiry(value),
+          TextFormField(
+            key: ValueKey('driver_marital_$driverKey'),
+            initialValue:
+                driverMaritalStatus ?? driverMaritalStatusCode ?? 'N/A',
+            enabled: false,
+            decoration: InputDecoration(
+              labelText: 'Marital Status'.tr(),
+              hintText: 'Marital Status'.tr(),
+              prefixIcon: const Icon(Icons.favorite),
+              suffixIcon: const Icon(
+                Icons.lock,
+                color: AppColors.textSecondary,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.border),
+              ),
+              disabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.border),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
             ),
-            MaterialDropdown(
-              items: provider.relations,
-              selectedValue: provider.selectedRelation,
-              label: AppLocalizations.of(context)!.relation,
-              hint: AppLocalizations.of(context)!.selectRelation,
-              isLoading: provider.isLoadingDropdowns,
-              onChanged: (value) => provider.setRelation(value),
-              language: Provider.of<LanguageProvider>(context).language,
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            key: ValueKey('license_expiry_$driverKey'),
+            initialValue: provider.selectedLicenseExpiry,
+            keyboardType: TextInputType.number,
+            autovalidateMode:
+                _hasAttemptedSubmit
+                    ? AutovalidateMode.onUserInteraction
+                    : AutovalidateMode.disabled,
+            inputFormatters: [DdMmYyyyDashInputFormatter()],
+            validator: (value) {
+              return Validators.validateDdMmYyyyDashFuture(value);
+            },
+            onChanged: (value) {
+              provider.setLicenseExpiry(value);
+              _formKey.currentState?.validate();
+            },
+            decoration: InputDecoration(
+              label: FormHelper.buildRequiredLabel(
+                context,
+                'License Expiry Date'.tr(),
+              ),
+              hintText: 'dd-mm-yyyy'.tr(),
+              prefixIcon: const Icon(Icons.calendar_today),
+              errorMaxLines: null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: AppColors.borderFocused),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
             ),
           ),
         ],
       ),
     );
   }
-
   Widget _buildAdditionalDriversSection(BuildContext context) {
     return Column(
       crossAxisAlignment: RtlHelper.getCrossAxisAlignment(context),
       children: [
-        // Driver Search Card
         DriverSearchCard(onDriverFound: _addAdditionalDriver),
         const SizedBox(height: 16),
-        // Additional Drivers List
         if (_additionalDrivers.isNotEmpty) ...[
           Text(
-            AppLocalizations.of(context)!.additionalDriversList,
+            'Additional Drivers List'.tr(),
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
               color: AppColors.primary,
               fontWeight: FontWeight.w600,
@@ -988,9 +2247,21 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
                       ],
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => _removeAdditionalDriver(index),
-                    icon: const Icon(Icons.delete, color: AppColors.error),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        onPressed:
+                            () => _showEditDriverDialog(context, index, driver),
+                        icon: Icon(Icons.edit, color: AppColors.primary),
+                        tooltip: 'Edit Driver'.tr(),
+                      ),
+                      IconButton(
+                        onPressed: () => _removeAdditionalDriver(index),
+                        icon: const Icon(Icons.delete, color: AppColors.error),
+                        tooltip: 'Remove Driver'.tr(),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -1000,13 +2271,36 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
       ],
     );
   }
-
+  void _showEditDriverDialog(
+    BuildContext context,
+    int index,
+    AdditionalDriver driver,
+  ) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder:
+          (context) => _EditDriverBottomSheet(
+            driver: driver,
+            onSave: (updatedDriver) {
+              _editAdditionalDriver(index, updatedDriver);
+              Navigator.of(context).pop();
+            },
+          ),
+    );
+  }
   Widget _buildNavigationButtons(
     BuildContext context,
     MotorInsuranceProvider provider,
   ) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 16,
+        bottom: 16 + MediaQuery.of(context).viewPadding.bottom,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.border)),
@@ -1015,10 +2309,11 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
         children: [
           Expanded(
             child: OutlinedButton(
-              onPressed: () => NavigationHelper.safePop(
-                context,
-                fallbackRoute: '/motor-registration',
-              ),
+              onPressed:
+                  () => NavigationHelper.safePop(
+                    context,
+                    fallbackRoute: '/motor-registration',
+                  ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.primary,
                 side: BorderSide(color: AppColors.primary),
@@ -1027,13 +2322,17 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
                 ),
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
-              child: Text(AppLocalizations.of(context)!.back),
+              child: Text('Back'.tr()),
             ),
           ),
           const SizedBox(width: 16),
           Expanded(
             child: ElevatedButton(
-              onPressed: provider.isLoadingPremium ? null : _submitQuotation,
+              onPressed:
+                  (provider.isLoadingPremium ||
+                          !provider.areVehicleDetailsComplete())
+                      ? null
+                      : _submitQuotation,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.background,
@@ -1042,21 +2341,430 @@ class _RiskDetailsScreenState extends State<RiskDetailsScreen> {
                 ),
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
-              child: provider.isLoadingPremium
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          AppColors.background,
+              child:
+                  provider.isLoadingPremium
+                      ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            AppColors.background,
+                          ),
                         ),
-                      ),
-                    )
-                  : Text(AppLocalizations.of(context)!.submitQuotation),
+                      )
+                      : Text('Submit Quotation'.tr()),
             ),
           ),
         ],
+      ),
+    );
+  }
+  Widget _buildLoadingOverlay(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Center(
+          child: Card(
+            elevation: 8,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(32),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                color: AppColors.surface,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 60,
+                    height: 60,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 4,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Calculating premium...'.tr(),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Please wait while we process your request'.tr(),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+class _EditDriverBottomSheet extends StatefulWidget {
+  final AdditionalDriver driver;
+  final Function(AdditionalDriver) onSave;
+  const _EditDriverBottomSheet({required this.driver, required this.onSave});
+  @override
+  State<_EditDriverBottomSheet> createState() => _EditDriverBottomSheetState();
+}
+class _EditDriverBottomSheetState extends State<_EditDriverBottomSheet> {
+  final _formKey = GlobalKey<FormState>();
+  String? _selectedLicenseExpiryDate;
+  String? _selectedRelation;
+  String? _selectedGender;
+  String? _selectedNationality;
+  String? _selectedMaritalStatus;
+  String? _licenseExpiryError;
+  String? _maritalStatusError;
+  String? _relationError;
+  @override
+  void initState() {
+    super.initState();
+    _selectedLicenseExpiryDate = widget.driver.licenseExpiryDate;
+    _selectedRelation = widget.driver.relationWithInsured;
+    _selectedGender = widget.driver.genderCode;
+    _selectedNationality = widget.driver.nationalityCode;
+    _selectedMaritalStatus = widget.driver.driverMaritalStatus;
+  }
+  void _handleSave() {
+    final isFormValid = _formKey.currentState!.validate();
+    String? maritalStatusError;
+    if (_selectedMaritalStatus == null || _selectedMaritalStatus!.isEmpty) {
+      maritalStatusError = 'Marital Status is required';
+    }
+    String? relationError;
+    if (_selectedRelation == null || _selectedRelation!.isEmpty) {
+      relationError = 'Relation is required'.tr();
+    }
+    String? licenseError;
+    if (_selectedLicenseExpiryDate == null ||
+        _selectedLicenseExpiryDate!.isEmpty) {
+      licenseError = 'License Expiry Date is required';
+    } else {
+      licenseError = Validators.validateDdMmYyyyDashFuture(
+        _selectedLicenseExpiryDate,
+      );
+    }
+    setState(() {
+      _maritalStatusError = maritalStatusError;
+      _relationError = relationError;
+      _licenseExpiryError = licenseError;
+    });
+    if (!isFormValid ||
+        maritalStatusError != null ||
+        relationError != null ||
+        licenseError != null) {
+      return;
+    }
+    final updatedDriver = AdditionalDriver(
+      driverId: widget.driver.driverId,
+      dateOfBirth: widget.driver.dateOfBirth,
+      driverNameArabic: widget.driver.driverNameArabic,
+      driverNameEnglish: widget.driver.driverNameEnglish,
+      isMainDriver: widget.driver.isMainDriver,
+      licenseExpiryDate: _selectedLicenseExpiryDate,
+      relationWithInsured: _selectedRelation,
+      driverAge: widget.driver.driverAge,
+      driverMaritalStatus:
+          _selectedMaritalStatus ?? widget.driver.driverMaritalStatus,
+      genderCode: _selectedGender ?? widget.driver.genderCode,
+      nationalityCode: _selectedNationality ?? widget.driver.nationalityCode,
+      idCityCode: widget.driver.idCityCode,
+    );
+    widget.onSave(updatedDriver);
+  }
+  @override
+  Widget build(BuildContext context) {
+    final provider = Provider.of<MotorInsuranceProvider>(
+      context,
+      listen: false,
+    );
+    final language = Provider.of<LanguageProvider>(context).language;
+    return SafeArea(
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewPadding.bottom,
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 12, bottom: 8),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Edit Driver',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: TextFormField(
+                  initialValue: widget.driver.driverNameEnglish ?? '',
+                  enabled: false,
+                  decoration: InputDecoration(
+                    labelText: 'Driver Name'.tr(),
+                    prefixIcon: const Icon(Icons.person),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    disabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextFormField(
+                        initialValue: _selectedLicenseExpiryDate,
+                        keyboardType: TextInputType.number,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        inputFormatters: [DdMmYyyyDashInputFormatter()],
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            final error = 'License Expiry Date is required';
+                            _licenseExpiryError = error;
+                            return error;
+                          }
+                          final validationError =
+                              Validators.validateDdMmYyyyDashFuture(value);
+                          _licenseExpiryError = validationError;
+                          return validationError;
+                        },
+                        onChanged: (value) {
+                          setState(() {
+                            _selectedLicenseExpiryDate = value;
+                            if (value.isNotEmpty) {
+                              final validationError =
+                                  Validators.validateDdMmYyyyDashFuture(value);
+                              _licenseExpiryError = validationError;
+                            } else {
+                              _licenseExpiryError = null;
+                            }
+                          });
+                          _formKey.currentState?.validate();
+                        },
+                        decoration: InputDecoration(
+                          label: FormHelper.buildRequiredLabel(
+                            context,
+                            'License Expiry Date'.tr(),
+                          ),
+                          hintText: 'dd-mm-yyyy'.tr(),
+                          prefixIcon: const Icon(Icons.calendar_today),
+                          errorText: _licenseExpiryError,
+                          errorMaxLines: null,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide(
+                              color:
+                                  _licenseExpiryError != null
+                                      ? AppColors.error
+                                      : AppColors.border,
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide(color: AppColors.border),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide(
+                              color: AppColors.borderFocused,
+                            ),
+                          ),
+                          errorBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: const BorderSide(
+                              color: AppColors.error,
+                            ),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      BottomSheetDropdown(
+                        items: provider.genderList,
+                        selectedValue: _selectedGender,
+                        label:
+                            'Gender${widget.driver.genderCode == null || widget.driver.genderCode!.isEmpty ? '' : ''}',
+                        hint: 'Select Gender',
+                        isLoading: !provider.isDropdownsReady,
+                        onChanged: (value) {
+                          setState(() {
+                            _selectedGender = value;
+                          });
+                        },
+                        language: language,
+                      ),
+                      const SizedBox(height: 16),
+                      BottomSheetDropdown(
+                        items: provider.nationalities,
+                        selectedValue: _selectedNationality,
+                        label:
+                            'Nationality${widget.driver.nationalityCode == null || widget.driver.nationalityCode!.isEmpty ? '' : ''}',
+                        hint: 'Select Nationality',
+                        isLoading: !provider.isDropdownsReady,
+                        onChanged: (value) {
+                          setState(() {
+                            _selectedNationality = value;
+                          });
+                        },
+                        language: language,
+                      ),
+                      const SizedBox(height: 16),
+                      BottomSheetDropdown(
+                        items: provider.maritalStatusList,
+                        selectedValue: _selectedMaritalStatus,
+                        label: 'Marital Status'.tr(),
+                        hint: 'Select Marital Status',
+                        isRequired: true,
+                        errorText: _maritalStatusError,
+                        isLoading: !provider.isDropdownsReady,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Marital Status is required'.tr();
+                          }
+                          return null;
+                        },
+                        onChanged: (value) {
+                          setState(() {
+                            _selectedMaritalStatus = value;
+                            if (value != null && value.isNotEmpty) {
+                              _maritalStatusError = null;
+                            }
+                          });
+                        },
+                        language: language,
+                      ),
+                      const SizedBox(height: 16),
+                      BottomSheetDropdown(
+                        items: provider.relations,
+                        selectedValue: _selectedRelation,
+                        label: 'Relation with Insured'.tr(),
+                        hint: 'Select Relation',
+                        isRequired: true,
+                        errorText: _relationError,
+                        isLoading: !provider.isDropdownsReady,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Relation is required'.tr();
+                          }
+                          return null;
+                        },
+                        onChanged: (value) {
+                          setState(() {
+                            _selectedRelation = value;
+                            if (value != null && value.isNotEmpty) {
+                              _relationError = null;
+                            }
+                          });
+                        },
+                        language: language,
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border(top: BorderSide(color: AppColors.border)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: BorderSide(color: AppColors.primary),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        child: Text('Cancel'.tr()),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: _handleSave,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        child: Text('Save'.tr()),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

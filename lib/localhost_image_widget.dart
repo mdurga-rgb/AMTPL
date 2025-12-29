@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-
+import 'core/services/image_cache_service.dart';
 class LocalhostImageWidget extends StatelessWidget {
   final String imageUrl;
   final double? width;
@@ -8,7 +8,7 @@ class LocalhostImageWidget extends StatelessWidget {
   final BoxFit fit;
   final Widget? placeholder;
   final Widget? errorWidget;
-
+  final bool useThumbnailCache;
   const LocalhostImageWidget({
     super.key,
     required this.imageUrl,
@@ -17,17 +17,24 @@ class LocalhostImageWidget extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.placeholder,
     this.errorWidget,
+    this.useThumbnailCache = false,
   });
-
   @override
   Widget build(BuildContext context) {
+    final int? cacheWidth = useThumbnailCache
+        ? ImageCacheService.getThumbnailCacheWidth(width)
+        : ImageCacheService.calculateCacheWidth(width);
+    final int? cacheHeight = useThumbnailCache
+        ? ImageCacheService.getThumbnailCacheHeight(height)
+        : ImageCacheService.calculateCacheHeight(height);
     if (kIsWeb) {
-      // For web, use Image.network directly
       return Image.network(
         imageUrl,
         width: width,
         height: height,
         fit: fit,
+        cacheWidth: cacheWidth,
+        cacheHeight: cacheHeight,
         loadingBuilder: (context, child, loadingProgress) {
           if (loadingProgress == null) {
             return child;
@@ -39,13 +46,14 @@ class LocalhostImageWidget extends StatelessWidget {
         },
       );
     } else {
-      // For mobile, check if it's a local file or network URL
       if (imageUrl.startsWith('http')) {
         return Image.network(
           imageUrl,
           width: width,
           height: height,
           fit: fit,
+          cacheWidth: cacheWidth,
+          cacheHeight: cacheHeight,
           loadingBuilder: (context, child, loadingProgress) {
             if (loadingProgress == null) {
               return child;
@@ -57,12 +65,13 @@ class LocalhostImageWidget extends StatelessWidget {
           },
         );
       } else {
-        // Local file
         return Image.asset(
           imageUrl,
           width: width,
           height: height,
           fit: fit,
+          cacheWidth: cacheWidth,
+          cacheHeight: cacheHeight,
           errorBuilder: (context, error, stackTrace) {
             return _buildErrorWidget();
           },
@@ -70,12 +79,10 @@ class LocalhostImageWidget extends StatelessWidget {
       }
     }
   }
-
   Widget _buildPlaceholder() {
     if (placeholder != null) {
       return placeholder!;
     }
-
     return Container(
       width: width,
       height: height,
@@ -92,12 +99,10 @@ class LocalhostImageWidget extends StatelessWidget {
       ),
     );
   }
-
   Widget _buildErrorWidget() {
     if (errorWidget != null) {
       return errorWidget!;
     }
-
     return Container(
       width: width,
       height: height,

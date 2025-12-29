@@ -1,10 +1,11 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../core/providers/language_provider.dart';
 class MedmalDetailsResponse {
   final Status? status;
   final InsuredDetails? insuredDetails;
   final AddressDetails? addressDetails;
-
   MedmalDetailsResponse({this.status, this.insuredDetails, this.addressDetails});
-
   factory MedmalDetailsResponse.fromJson(Map<String, dynamic> json) {
     return MedmalDetailsResponse(
       status: json['St'] != null ? Status.fromJson(json['St']) : null,
@@ -17,22 +18,30 @@ class MedmalDetailsResponse {
     );
   }
 }
-
 class Status {
   final String? statusCode;
   final String? statusDesc;
   final String? statusDescAr;
-
   Status({this.statusCode, this.statusDesc, this.statusDescAr});
-
   factory Status.fromJson(Map<String, dynamic> json) => Status(
       statusCode: json['StatusCode'],
       statusDesc: json['StatusDesc'],
       statusDescAr: json['StatusDescAr']);
-  
   bool get isSuccess => statusCode == 'S';
+  String getDisplayMessage(BuildContext context) {
+    final languageProvider = Provider.of<LanguageProvider>(context, listen: false);
+    if (languageProvider.isArabic && statusDescAr != null && statusDescAr!.isNotEmpty) {
+      return statusDescAr!;
+    }
+    return statusDesc ?? '';
+  }
+  String getErrorMessage(String language) {
+    if (language == 'ar' && statusDescAr != null && statusDescAr!.isNotEmpty) {
+      return statusDescAr!;
+    }
+    return statusDesc ?? 'An error occurred';
+  }
 }
-
 class InsuredDetails {
   final int? proposalNo;
   final String? insuredIdNo;
@@ -49,7 +58,6 @@ class InsuredDetails {
   final int? nationalityCode;
   final String? mobileNo;
   final String? emailId;
-
   InsuredDetails({
     this.proposalNo,
     this.insuredIdNo,
@@ -67,7 +75,6 @@ class InsuredDetails {
     this.mobileNo,
     this.emailId,
   });
-
   factory InsuredDetails.fromJson(Map<String, dynamic> json) => InsuredDetails(
         proposalNo: json['ProposalNo'],
         insuredIdNo: json['InsuredIdNo'],
@@ -86,7 +93,6 @@ class InsuredDetails {
         emailId: json['EmailId'],
       );
 }
-
 class AddressDetails {
   final String? street;
   final String? district;
@@ -96,7 +102,6 @@ class AddressDetails {
   final int? additionalNumber;
   final String? unitNumber;
   final String? languageCode;
-
   AddressDetails({
     this.street,
     this.district,
@@ -107,7 +112,6 @@ class AddressDetails {
     this.unitNumber,
     this.languageCode,
   });
-
   factory AddressDetails.fromJson(Map<String, dynamic> json) => AddressDetails(
         street: json['Street'],
         district: json['District'],

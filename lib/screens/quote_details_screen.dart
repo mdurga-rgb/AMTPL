@@ -1,43 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-import '../l10n/app_localizations.dart';
 import '../core/providers/quotes_provider.dart';
 import '../core/providers/language_provider.dart';
 import '../core/providers/theme_provider.dart';
 import '../config/theme.dart';
-import '../core/utils/rtl_helper.dart';
 import 'widgets/language_toggle_button.dart';
-
+import 'package:easy_localization/easy_localization.dart';
 class QuoteDetailsScreen extends StatelessWidget {
   final String quotationNumber;
-
-  const QuoteDetailsScreen({
-    super.key,
-    required this.quotationNumber,
-  });
-
+  const QuoteDetailsScreen({super.key, required this.quotationNumber});
   @override
   Widget build(BuildContext context) {
     return Consumer3<QuotesProvider, LanguageProvider, ThemeProvider>(
-      builder: (context, quotesProvider, languageProvider, themeProvider, child) {
+      builder: (
+        context,
+        quotesProvider,
+        languageProvider,
+        themeProvider,
+        child,
+      ) {
         final quote = quotesProvider.getQuoteByNumber(quotationNumber);
-
         if (quote == null) {
           return Directionality(
             textDirection: languageProvider.textDirection,
             child: Scaffold(
               appBar: AppBar(
-                title: Text(AppLocalizations.of(context)!.quotationDetails),
+                title: Text('Quotation Details'.tr()),
                 actions: const [LanguageToggleButton()],
               ),
               body: Center(
-                child: Text(AppLocalizations.of(context)!.quoteNotFound),
+                child: Text('Quotation not found'.tr()),
               ),
             ),
           );
         }
-
         return Directionality(
           textDirection: languageProvider.textDirection,
           child: Scaffold(
@@ -45,26 +42,33 @@ class QuoteDetailsScreen extends StatelessWidget {
             appBar: AppBar(
               backgroundColor: AppColors.background,
               elevation: 0,
-              title: Text(AppLocalizations.of(context)!.quotationDetails),
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => context.pop(),
+              ),
+              title: Text('Quotation Details'.tr()),
               actions: const [LanguageToggleButton()],
             ),
-            body: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildQuoteHeader(context, quote),
-                  const SizedBox(height: 24),
-                  _buildQuoteInfo(context, quote),
-                  if (quote.premiumData != null) ...[
+            body: SafeArea(
+              bottom: true,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildQuoteHeader(context, quote),
                     const SizedBox(height: 24),
-                    _buildPremiumDetails(context, quote),
+                    _buildQuoteInfo(context, quote),
+                    if (quote.premiumData != null) ...[
+                      const SizedBox(height: 24),
+                      _buildPremiumDetails(context, quote),
+                    ],
+                    if (quote.status != 'cancelled'.tr()) ...[
+                      const SizedBox(height: 24),
+                      _buildCancelButton(context, quote, quotesProvider),
+                    ],
                   ],
-                  if (quote.status != 'cancelled') ...[
-                    const SizedBox(height: 24),
-                    _buildCancelButton(context, quote, quotesProvider),
-                  ],
-                ],
+                ),
               ),
             ),
           ),
@@ -72,14 +76,11 @@ class QuoteDetailsScreen extends StatelessWidget {
       },
     );
   }
-
   Widget _buildQuoteHeader(BuildContext context, Quote quote) {
-    final isCancelled = quote.status == 'cancelled';
+    final isCancelled = quote.status == 'cancelled'.tr();
     return Card(
       elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -93,38 +94,45 @@ class QuoteDetailsScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        AppLocalizations.of(context)!.quotationNumber,
+                        'Quotation Number'.tr(),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         quote.quotationNumber,
-                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
-                            ),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
-                    color: isCancelled
-                        ? AppColors.statusCancelled.withOpacity(0.1)
-                        : AppColors.statusActive.withOpacity(0.1),
+                    color:
+                        isCancelled
+                            ? AppColors.statusCancelled.withOpacity(0.1)
+                            : AppColors.statusActive.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     isCancelled
-                        ? AppLocalizations.of(context)!.cancelled
-                        : AppLocalizations.of(context)!.active,
+                        ? 'Cancelled'.tr()
+                        : 'Active'.tr(),
                     style: TextStyle(
-                      color: isCancelled
-                          ? AppColors.statusCancelled
-                          : AppColors.statusActive,
+                      color:
+                          isCancelled
+                              ? AppColors.statusCancelled
+                              : AppColors.statusActive,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -133,51 +141,48 @@ class QuoteDetailsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              '${AppLocalizations.of(context)!.created}: ${_formatDate(quote.createdAt)}',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+              '${'Created'.tr()}: ${_formatDate(quote.createdAt)}',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
           ],
         ),
       ),
     );
   }
-
   Widget _buildQuoteInfo(BuildContext context, Quote quote) {
     return Card(
       elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              AppLocalizations.of(context)!.vehicleInfo,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              'Vehicle Information'.tr(),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
             if (quote.regNo != null)
               _buildInfoRow(
                 context,
-                AppLocalizations.of(context)!.registrationNumber,
+                'Registration Number'.tr(),
                 quote.regNo!,
               ),
             if (quote.vehicleMake != null)
               _buildInfoRow(
                 context,
-                AppLocalizations.of(context)!.make,
+                'Make'.tr(),
                 quote.vehicleMake!,
               ),
             if (quote.vehicleModel != null)
               _buildInfoRow(
                 context,
-                AppLocalizations.of(context)!.model,
+                'Model'.tr(),
                 quote.vehicleModel!,
               ),
           ],
@@ -185,36 +190,27 @@ class QuoteDetailsScreen extends StatelessWidget {
       ),
     );
   }
-
   Widget _buildPremiumDetails(BuildContext context, Quote quote) {
     final premium = quote.premiumData;
     return Card(
       elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              AppLocalizations.of(context)!.premiumAmount,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              'Premium'.tr(),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
-            if (premium?.grossPremium != null)
-              _buildInfoRow(
-                context,
-                AppLocalizations.of(context)!.grossAmount,
-                '${premium!.grossPremium} SAR',
-              ),
             if (premium?.totalExcludingVat != null)
               _buildInfoRow(
                 context,
-                AppLocalizations.of(context)!.premiumAmount,
+                'Premium'.tr(),
                 '${premium!.totalExcludingVat} SAR',
               ),
           ],
@@ -222,7 +218,6 @@ class QuoteDetailsScreen extends StatelessWidget {
       ),
     );
   }
-
   Widget _buildInfoRow(BuildContext context, String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -233,24 +228,23 @@ class QuoteDetailsScreen extends StatelessWidget {
             width: 120,
             child: Text(
               label,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
         ],
       ),
     );
   }
-
   Widget _buildCancelButton(
     BuildContext context,
     Quote quote,
@@ -268,11 +262,10 @@ class QuoteDetailsScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
           ),
         ),
-        child: Text(AppLocalizations.of(context)!.cancelQuotation),
+        child: Text('Cancel Quotation'.tr()),
       ),
     );
   }
-
   void _showCancelDialog(
     BuildContext context,
     Quote quote,
@@ -280,38 +273,39 @@ class QuoteDetailsScreen extends StatelessWidget {
   ) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(AppLocalizations.of(context)!.cancelQuotation),
-        content: Text(AppLocalizations.of(context)!.cancelQuotationConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(AppLocalizations.of(context)!.back),
-          ),
-          TextButton(
-            onPressed: () {
-              quotesProvider.cancelQuote(quote.quotationNumber);
-              Navigator.of(context).pop();
-              context.pop(); // Go back to list
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(AppLocalizations.of(context)!.quotationCancelled),
-                  backgroundColor: AppColors.success,
+      builder:
+          (context) => AlertDialog(
+            title: Text('Cancel Quotation'.tr()),
+            content: Text('Are you sure you want to cancel this quotation?'.tr()),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text('Back'.tr()),
+              ),
+              TextButton(
+                onPressed: () {
+                  quotesProvider.cancelQuote(quote.quotationNumber);
+                  Navigator.of(context).pop();
+                  context.pop();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Quotation cancelled successfully'.tr(),
+                      ),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                },
+                child: Text(
+                  'Cancel'.tr(),
+                  style: const TextStyle(color: AppColors.error),
                 ),
-              );
-            },
-            child: Text(
-              AppLocalizations.of(context)!.cancel,
-              style: const TextStyle(color: AppColors.error),
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
-
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
   }
 }
-

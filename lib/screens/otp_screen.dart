@@ -2,86 +2,114 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-import '../l10n/app_localizations.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 import '../core/providers/language_provider.dart';
 import '../core/providers/auth_provider.dart';
 import '../core/providers/theme_provider.dart';
+import '../core/services/storage_service.dart';
 import '../core/utils/rtl_helper.dart';
 import '../core/utils/navigation_helper.dart';
 import '../config/app_constants.dart';
 import '../config/theme.dart';
 import 'widgets/language_toggle_button.dart';
-
+import 'package:easy_localization/easy_localization.dart';
 class OtpScreen extends StatefulWidget {
   const OtpScreen({super.key});
-
   @override
   State<OtpScreen> createState() => _OtpScreenState();
 }
-
 class _OtpScreenState extends State<OtpScreen> {
   final _otpController = TextEditingController();
   bool _isLoading = false;
   bool _isResending = false;
   int _secondsLeft = 180;
   Timer? _timer;
-
+  bool _isDisposed = false;
   @override
   void dispose() {
-    _otpController.dispose();
+    _isDisposed = true;
     _timer?.cancel();
+    _timer = null;
+    try {
+      _otpController.dispose();
+    } catch (e) {
+    }
     super.dispose();
   }
-
   @override
   void initState() {
     super.initState();
     _startTimer();
   }
-
   void _startTimer() {
     _timer?.cancel();
-    setState(() => _secondsLeft = 180);
+    if (!_isDisposed && mounted) {
+      setState(() => _secondsLeft = 180);
+    }
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (_isDisposed || !mounted) {
+        t.cancel();
+        return;
+      }
       if (_secondsLeft <= 1) {
         t.cancel();
-        setState(() => _secondsLeft = 0);
+        if (!_isDisposed && mounted) {
+          setState(() => _secondsLeft = 0);
+        }
       } else {
-        setState(() => _secondsLeft -= 1);
+        if (!_isDisposed && mounted) {
+          setState(() => _secondsLeft -= 1);
+        }
       }
     });
   }
-
   Future<void> _handleVerifyOTP() async {
-    if (_otpController.text.length != AppConstants.otpLength) {
-      _showErrorDialog(AppLocalizations.of(context)!.otpError);
+    if (!mounted || _isDisposed) return;
+    try {
+      if (_otpController.text.length != AppConstants.otpLength) {
+        _showErrorDialog('Please enter a valid 6-digit OTP'.tr());
+        return;
+      }
+    } catch (e) {
       return;
     }
-
+    if (!mounted) return;
     setState(() => _isLoading = true);
-
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final languageProvider = Provider.of<LanguageProvider>(
       context,
       listen: false,
     );
+    String otpText;
+    try {
+      otpText = _otpController.text;
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      return;
+    }
     final success = await authProvider.verifyOTP(
-      _otpController.text,
+      otpText,
       language: languageProvider.locale.languageCode,
     );
-
+    if (!mounted || _isDisposed) return;
     setState(() => _isLoading = false);
-
     if (success && mounted) {
-      context.go('/dashboard');
-    } else {
-      _showErrorDialog(authProvider.error ?? 'OTP verification failed');
+      final intendedDestination = StorageService.getIntendedDestination();
+      if (intendedDestination != null) {
+        StorageService.clearIntendedDestination();
+        context.go(intendedDestination);
+      } else {
+        context.go('/dashboard');
+      }
+    } else if (mounted && !_isDisposed) {
+      _showErrorDialog(authProvider.error ?? 'OTP verification failed'.tr());
     }
   }
-
   Future<void> _handleResendOTP() async {
+    if (!mounted || _isDisposed) return;
     if (_secondsLeft > 0) return;
+    if (!mounted) return;
     setState(() => _isResending = true);
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final languageProvider = Provider.of<LanguageProvider>(context, listen: false);
@@ -90,39 +118,38 @@ class _OtpScreenState extends State<OtpScreen> {
     if (identity != null) {
       ok = await authProvider.login(identity, language: languageProvider.locale.languageCode);
     }
+    if (!mounted || _isDisposed) return;
     setState(() => _isResending = false);
     if (ok) {
       _startTimer();
-      if (mounted) {
+      if (mounted && !_isDisposed) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppLocalizations.of(context)!.otpSent),
+            content: Text('OTP has been sent to your mobile number'.tr()),
             backgroundColor: AppColors.success,
           ),
         );
       }
-    } else {
+    } else if (mounted && !_isDisposed) {
       _showErrorDialog(authProvider.error ?? 'Failed to resend OTP');
     }
   }
-
   void _showErrorDialog(String message) {
     showDialog(
       context: context,
       builder:
           (context) => AlertDialog(
-            title: Text(AppLocalizations.of(context)!.error),
+            title: Text('Error'.tr()),
             content: Text(message),
             actions: [
               TextButton(
                 onPressed: () => NavigationHelper.safePop(context),
-                child: Text(AppLocalizations.of(context)!.confirm),
+                child: Text('Confirm'.tr()),
               ),
             ],
           ),
     );
   }
-
   @override
   Widget build(BuildContext context) {
     return Consumer3<LanguageProvider, AuthProvider, ThemeProvider>(
@@ -154,7 +181,6 @@ class _OtpScreenState extends State<OtpScreen> {
                   child: Column(
                     crossAxisAlignment: RtlHelper.getCrossAxisAlignment(context),
                     children: [
-                      // Header
                       Container(
                         margin: const EdgeInsets.only(bottom: 40),
                         child: Column(
@@ -166,63 +192,69 @@ class _OtpScreenState extends State<OtpScreen> {
                             ),
                             const SizedBox(height: 16),
                             Text(
-                              AppLocalizations.of(context)!.verifyOTP,
+                              'Verify OTP'.tr(),
                               style: Theme.of(context).textTheme.headlineLarge
                                   ?.copyWith(color: themeProvider.primaryColor),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              AppLocalizations.of(context)!.otpSent,
+                              'OTP has been sent to your mobile number'.tr(),
                               style: Theme.of(context).textTheme.bodyLarge,
                               textAlign: TextAlign.center,
                             ),
                           ],
                         ),
                       ),
-
-                      // OTP Input Field
-                      PinCodeTextField(
-                        appContext: context,
-                        length: AppConstants.otpLength,
-                        controller: _otpController,
-                        keyboardType: TextInputType.number,
-                        animationType: AnimationType.fade,
-                        pinTheme: PinTheme(
-                          shape: PinCodeFieldShape.box,
-                          borderRadius: BorderRadius.circular(12),
-                          fieldHeight: 60,
-                          fieldWidth: 60,
-                          activeFillColor: AppColors.background,
-                          inactiveFillColor: AppColors.background,
-                          selectedFillColor: AppColors.background,
-                          activeColor: themeProvider.primaryColor,
-                          inactiveColor: AppColors.border,
-                          selectedColor: themeProvider.primaryColor,
-                        ),
-                        enableActiveFill: true,
-                        onCompleted: (value) {
-                          _handleVerifyOTP();
-                        },
-                        onChanged: (value) {
-                          // Handle OTP input changes
+                      Builder(
+                        builder: (context) {
+                          final screenWidth = MediaQuery.of(context).size.width;
+                          final horizontalPadding = 48.0;
+                          const spacingBetweenBoxes = 8.0;
+                          const numberOfBoxes = 6;
+                          final availableWidth = screenWidth - horizontalPadding;
+                          final calculatedWidth = (availableWidth - (spacingBetweenBoxes * (numberOfBoxes - 1))) / numberOfBoxes;
+                          const minFieldWidth = 40.0;
+                          const maxFieldWidth = 60.0;
+                          final fieldWidth = calculatedWidth.clamp(minFieldWidth, maxFieldWidth);
+                          return PinCodeTextField(
+                            appContext: context,
+                            length: AppConstants.otpLength,
+                            controller: _otpController,
+                            keyboardType: TextInputType.number,
+                            animationType: AnimationType.fade,
+                            pinTheme: PinTheme(
+                              shape: PinCodeFieldShape.box,
+                              borderRadius: BorderRadius.circular(12),
+                              fieldHeight: 60,
+                              fieldWidth: fieldWidth,
+                              activeFillColor: AppColors.background,
+                              inactiveFillColor: AppColors.background,
+                              selectedFillColor: AppColors.background,
+                              activeColor: themeProvider.primaryColor,
+                              inactiveColor: AppColors.border,
+                              selectedColor: themeProvider.primaryColor,
+                            ),
+                            enableActiveFill: true,
+                            onCompleted: (value) {
+                              if (mounted && !_isDisposed) {
+                                _handleVerifyOTP();
+                              }
+                            },
+                            onChanged: (value) {
+                            },
+                          );
                         },
                       ),
-
                       const SizedBox(height: 16),
-
-                      // Countdown
                       Text(
                         _secondsLeft > 0
-                            ? '${AppLocalizations.of(context)!.otpExpiresIn} $_secondsLeft s'
-                            : AppLocalizations.of(context)!.youCanResendOtp,
+                            ? '${'OTP expires in'.tr()} $_secondsLeft s'
+                            : 'You can resend the OTP now'.tr(),
                         style: Theme.of(context).textTheme.bodyMedium,
                         textAlign: TextAlign.center,
                       ),
-
                       const SizedBox(height: 16),
-
-                      // Verify Button
                       SizedBox(
                         width: double.infinity,
                         height: 50,
@@ -245,7 +277,7 @@ class _OtpScreenState extends State<OtpScreen> {
                                     ),
                                   )
                                   : Text(
-                                    AppLocalizations.of(context)!.verifyOTP,
+                                    'Verify OTP'.tr(),
                                     style: const TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w600,
@@ -254,10 +286,7 @@ class _OtpScreenState extends State<OtpScreen> {
                                   ),
                         ),
                       ),
-
                       const SizedBox(height: 24),
-
-                      // Resend OTP Button
                       TextButton(
                         onPressed: _isResending ? null : _handleResendOTP,
                         child:
@@ -270,19 +299,16 @@ class _OtpScreenState extends State<OtpScreen> {
                                   ),
                                 )
                                 : Text(
-                                  AppLocalizations.of(context)!.resendOTP,
+                                  'Resend OTP'.tr(),
                                   style: TextStyle(
                                     color: themeProvider.primaryColor,
                                     fontSize: 16,
                                   ),
                                 ),
                       ),
-
                       const SizedBox(height: 40),
-
-                      // Footer
                       Text(
-                        'Version ${AppConstants.appVersion}',
+                        '${'Version'.tr()} ${AppConstants.appVersion}',
                         style: Theme.of(context).textTheme.bodySmall,
                         textAlign: TextAlign.center,
                       ),

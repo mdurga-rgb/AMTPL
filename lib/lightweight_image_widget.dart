@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-
-/// Lightweight image widget that replaces heavy image libraries
+import 'core/services/image_cache_service.dart';
 class LightweightImageWidget extends StatelessWidget {
   final String imagePath;
   final double? width;
@@ -11,7 +10,7 @@ class LightweightImageWidget extends StatelessWidget {
   final BorderRadius? borderRadius;
   final int? cacheWidth;
   final int? cacheHeight;
-
+  final bool useThumbnailCache;
   const LightweightImageWidget({
     super.key,
     required this.imagePath,
@@ -23,74 +22,62 @@ class LightweightImageWidget extends StatelessWidget {
     this.borderRadius,
     this.cacheWidth,
     this.cacheHeight,
+    this.useThumbnailCache = false,
   });
-
   @override
   Widget build(BuildContext context) {
-    debugPrint('🖼️ LightweightImageWidget: Loading image: $imagePath');
-    debugPrint('🖼️ Image starts with assets/: ${imagePath.startsWith('assets/')}');
-    debugPrint('🖼️ Image starts with http: ${imagePath.startsWith('http')}');
-    
+    final int? finalCacheWidth = cacheWidth ?? (useThumbnailCache
+        ? ImageCacheService.getThumbnailCacheWidth(width)
+        : ImageCacheService.calculateCacheWidth(width));
+    final int? finalCacheHeight = cacheHeight ?? (useThumbnailCache
+        ? ImageCacheService.getThumbnailCacheHeight(height)
+        : ImageCacheService.calculateCacheHeight(height));
     Widget imageWidget;
-
     if (imagePath.startsWith('assets/')) {
-      debugPrint('🖼️ Loading asset image: $imagePath');
       imageWidget = Image.asset(
         imagePath,
         width: width,
         height: height,
         fit: fit,
-        cacheWidth: cacheWidth,
-        cacheHeight: cacheHeight,
+        cacheWidth: finalCacheWidth,
+        cacheHeight: finalCacheHeight,
         errorBuilder: (context, error, stackTrace) {
-          debugPrint('🖼️ Asset image error: $error');
-          debugPrint('🖼️ Stack trace: $stackTrace');
           return _buildErrorWidget();
         },
       );
     } else if (imagePath.startsWith('http')) {
-      debugPrint('🖼️ Loading network image');
       imageWidget = Image.network(
         imagePath,
         width: width,
         height: height,
         fit: fit,
-        cacheWidth: cacheWidth,
-        cacheHeight: cacheHeight,
+        cacheWidth: finalCacheWidth,
+        cacheHeight: finalCacheHeight,
         loadingBuilder: (context, child, loadingProgress) {
           if (loadingProgress == null) {
-            debugPrint('🖼️ Network image loaded successfully');
             return child;
           }
-          debugPrint('🖼️ Network image loading: ${loadingProgress.cumulativeBytesLoaded}/${loadingProgress.expectedTotalBytes}');
           return _buildPlaceholder();
         },
         errorBuilder: (context, error, stackTrace) {
-          debugPrint('🖼️ Network image error: $error');
           return _buildErrorWidget();
         },
       );
     } else {
-      debugPrint('🖼️ Unknown image path format, showing error widget');
       return _buildErrorWidget();
     }
-
-    // Apply border radius if specified
     if (borderRadius != null) {
       imageWidget = ClipRRect(
         borderRadius: borderRadius!,
         child: imageWidget,
       );
     }
-
     return imageWidget;
   }
-
   Widget _buildPlaceholder() {
     if (placeholder != null) {
       return placeholder!;
     }
-
     return Container(
       width: width,
       height: height,
@@ -107,12 +94,10 @@ class LightweightImageWidget extends StatelessWidget {
       ),
     );
   }
-
   Widget _buildErrorWidget() {
     if (errorWidget != null) {
       return errorWidget!;
     }
-
     return Container(
       width: width,
       height: height,
@@ -130,15 +115,12 @@ class LightweightImageWidget extends StatelessWidget {
     );
   }
 }
-
-/// Optimized hero image widget
 class HeroImageWidget extends StatelessWidget {
   final String? imagePath;
   final double? width;
   final double? height;
   final BoxFit fit;
   final BorderRadius? borderRadius;
-
   const HeroImageWidget({
     super.key,
     this.imagePath,
@@ -147,14 +129,11 @@ class HeroImageWidget extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.borderRadius,
   });
-
   @override
   Widget build(BuildContext context) {
     if (imagePath == null || imagePath!.isEmpty) {
       return _buildPlaceholder();
     }
-
-    // Estimate cache target to reduce memory usage
     final double targetW = (width ?? 800).clamp(200, 1600);
     final double targetH = (height ?? 600).clamp(200, 1200);
     final int cw = targetW.round();
@@ -171,7 +150,6 @@ class HeroImageWidget extends StatelessWidget {
       cacheHeight: ch,
     );
   }
-
   Widget _buildPlaceholder() {
     return Container(
       width: width,

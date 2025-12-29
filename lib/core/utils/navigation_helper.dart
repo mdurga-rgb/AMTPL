@@ -1,24 +1,15 @@
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-
+import '../router/app_router.dart';
+import 'app_logger.dart';
 class NavigationHelper {
-  /// Safely pops the current route, or navigates to a fallback route if nothing to pop
   static void safePop(BuildContext context, {String? fallbackRoute}) {
     if (context.canPop()) {
       context.pop();
     } else {
-      // If we can't pop, navigate to a fallback route
-      if (fallbackRoute != null) {
-        context.go(fallbackRoute);
-      } else {
-        // If no fallback route provided and can't pop, exit the app
-        SystemNavigator.pop();
-      }
+      context.go(fallbackRoute ?? '/dashboard');
     }
   }
-
-  /// Safely pops the current route with a specific fallback
   static void safePopTo(BuildContext context, String fallbackRoute) {
     if (context.canPop()) {
       context.pop();
@@ -26,20 +17,130 @@ class NavigationHelper {
       context.go(fallbackRoute);
     }
   }
-
-  /// Safely pops multiple routes
   static void safePopUntil(BuildContext context, String targetRoute) {
     if (context.canPop()) {
-      // Try to pop until we reach the target route or can't pop anymore
       while (context.canPop()) {
         context.pop();
-        // Check if we're at the target route (this is a simplified check)
-        // In a real implementation, you might want to check the current route
         break;
       }
     } else {
       context.go(targetRoute);
     }
   }
+  static void safeGo(
+    String route, {
+    BuildContext? context,
+    bool Function()? isMounted,
+  }) {
+    if (context != null && (isMounted == null || isMounted())) {
+      try {
+        context.go(route);
+        return;
+      } catch (e) {
+        AppLogger.d(
+          '⚠️ [NAVIGATION] Failed to navigate with provided context, trying fallback: $e',
+        );
+      }
+    }
+    Future.delayed(const Duration(milliseconds: 50), () {
+      _navigateWithRouter(route);
+    });
+  }
+  static void safePush(
+    String route, {
+    BuildContext? context,
+    bool Function()? isMounted,
+  }) {
+    if (context != null && (isMounted == null || isMounted())) {
+      try {
+        context.push(route);
+        return;
+      } catch (e) {
+        AppLogger.d(
+          '⚠️ [NAVIGATION] Failed to push with provided context, trying fallback: $e',
+        );
+      }
+    }
+    Future.delayed(const Duration(milliseconds: 50), () {
+      _pushWithRouter(route);
+    });
+  }
+  static void _navigateWithRouter(String route, {int retryCount = 0}) {
+    try {
+      final router = AppRouter.router;
+      final navigatorKey = router.routerDelegate.navigatorKey;
+      final routerContext = navigatorKey.currentContext;
+      if (routerContext != null) {
+        routerContext.go(route);
+        AppLogger.d(
+          '✅ [NAVIGATION] Successfully navigated to $route using router context',
+        );
+      } else {
+        if (retryCount < 3) {
+          AppLogger.d(
+            '⚠️ [NAVIGATION] Router context not available, retrying... (attempt ${retryCount + 1}/3)',
+          );
+          Future.delayed(Duration(milliseconds: 100 * (retryCount + 1)), () {
+            _navigateWithRouter(route, retryCount: retryCount + 1);
+          });
+        } else {
+          AppLogger.d(
+            '❌ [NAVIGATION] Failed to navigate to $route after ${retryCount + 1} attempts - no valid context available',
+          );
+        }
+      }
+    } catch (e) {
+      if (retryCount < 3) {
+        AppLogger.d(
+          '⚠️ [NAVIGATION] Error navigating, retrying... (attempt ${retryCount + 1}/3): $e',
+        );
+        Future.delayed(Duration(milliseconds: 100 * (retryCount + 1)), () {
+          _navigateWithRouter(route, retryCount: retryCount + 1);
+        });
+      } else {
+        AppLogger.d(
+          '❌ [NAVIGATION] Failed to navigate to $route after ${retryCount + 1} attempts: $e',
+        );
+      }
+    }
+  }
+  static void _pushWithRouter(String route, {int retryCount = 0}) {
+    try {
+      final router = AppRouter.router;
+      final navigatorKey = router.routerDelegate.navigatorKey;
+      final routerContext = navigatorKey.currentContext;
+      if (routerContext != null) {
+        routerContext.push(route);
+        AppLogger.d(
+          '✅ [NAVIGATION] Successfully pushed to $route using router context',
+        );
+      } else {
+        if (retryCount < 3) {
+          AppLogger.d(
+            '⚠️ [NAVIGATION] Router context not available for push, retrying... (attempt ${retryCount + 1}/3)',
+          );
+          Future.delayed(Duration(milliseconds: 100 * (retryCount + 1)), () {
+            _pushWithRouter(route, retryCount: retryCount + 1);
+          });
+        } else {
+          AppLogger.d(
+            '❌ [NAVIGATION] Failed to push to $route after ${retryCount + 1} attempts - no valid context available',
+          );
+        }
+      }
+    } catch (e) {
+      if (retryCount < 3) {
+        AppLogger.d(
+          '⚠️ [NAVIGATION] Error pushing, retrying... (attempt ${retryCount + 1}/3): $e',
+        );
+        Future.delayed(Duration(milliseconds: 100 * (retryCount + 1)), () {
+          _pushWithRouter(route, retryCount: retryCount + 1);
+        });
+      } else {
+        AppLogger.d(
+          '❌ [NAVIGATION] Failed to push to $route after ${retryCount + 1} attempts: $e',
+        );
+      }
+    }
+  }
 }
-

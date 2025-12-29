@@ -2,20 +2,17 @@ import 'dart:convert';
 import '../../models/motor_details_request.dart';
 import '../../models/motor_details_response.dart';
 import 'api_service.dart';
-
+import 'package:easy_localization/easy_localization.dart';
+import '../utils/app_logger.dart';
 class MotorDetailsService {
-  // Cache for recent requests (key: request hash, value: response)
   static final Map<String, _CachedResponse> _responseCache = {};
   static const Duration _cacheValidityDuration = Duration(minutes: 5);
   static const int _maxCacheSize = 10;
-
-  /// Get motor details with caching and retry logic
   static Future<MotorDetailsResponse> getMotorDetails({
     required MotorDetailsRequest request,
     bool useCache = true,
     int maxRetries = 2,
   }) async {
-    // Check cache first
     if (useCache) {
       final cacheKey = _generateCacheKey(request);
       final cached = _responseCache[cacheKey];
@@ -23,62 +20,59 @@ class MotorDetailsService {
         return cached.response;
       }
     }
-
-    // Retry logic
     int attempt = 0;
     Exception? lastException;
-
     while (attempt <= maxRetries) {
       try {
         final apiResponse = await ApiService().getMotorDetails(request);
-
         if (apiResponse.success && apiResponse.data != null) {
           final response = MotorDetailsResponse.fromJson(apiResponse.data!);
-
-          // Cache successful response
+          if (!response.success) {
+            AppLogger.d(
+              '❌ [MOTOR_DETAILS_SERVICE] API returned failed status: ${response.error}',
+            );
+            AppLogger.d(
+              '❌ [MOTOR_DETAILS_SERVICE] Request was: ${jsonEncode(request.toJson())}',
+            );
+            AppLogger.d(
+              '❌ [MOTOR_DETAILS_SERVICE] This explains why VehicleInfo fields are null',
+            );
+            if (response.error?.contains('underlying connection') ?? false) {
+              AppLogger.d(
+                '❌ [MOTOR_DETAILS_SERVICE] Network/connection error detected',
+              );
+            }
+          }
+          _validateResponse(response, request);
           if (useCache && response.success) {
             _cacheResponse(request, response);
           }
-
           return response;
         } else {
-          // API returned error response
-          final errorMessage = apiResponse.message ??
+          final errorMessage =
+              apiResponse.message ??
               apiResponse.data?['St']?['StatusDesc'] ??
-              'Failed to fetch motor details';
-
-          return MotorDetailsResponse(
-            success: false,
-            error: errorMessage,
-          );
+              'Failed to fetch motor details'.tr();
+          return MotorDetailsResponse(success: false, error: errorMessage);
         }
       } catch (e) {
         lastException = e is Exception ? e : Exception(e.toString());
-
-        // Only retry on network errors, not on API errors
         if (attempt < maxRetries) {
           attempt++;
-          // Exponential backoff: wait 1s, 2s, 4s...
           await Future.delayed(Duration(seconds: 1 << (attempt - 1)));
           continue;
         }
-
-        // All retries exhausted
         return MotorDetailsResponse(
           success: false,
           error: _getUserFriendlyError(lastException),
         );
       }
     }
-
-    // Should never reach here, but just in case
     return MotorDetailsResponse(
       success: false,
       error: _getUserFriendlyError(lastException),
     );
   }
-
-  /// Generate cache key from request
   static String _generateCacheKey(MotorDetailsRequest request) {
     final keyData = {
       'regNo': request.regNo,
@@ -89,71 +83,110 @@ class MotorDetailsService {
     };
     return jsonEncode(keyData);
   }
-
-  /// Cache response
   static void _cacheResponse(
     MotorDetailsRequest request,
     MotorDetailsResponse response,
   ) {
     final cacheKey = _generateCacheKey(request);
-
-    // Limit cache size
     if (_responseCache.length >= _maxCacheSize) {
-      // Remove oldest entry
       final oldestKey = _responseCache.keys.first;
       _responseCache.remove(oldestKey);
     }
-
     _responseCache[cacheKey] = _CachedResponse(
       response: response,
       timestamp: DateTime.now(),
     );
   }
-
-  /// Get user-friendly error message
   static String _getUserFriendlyError(Exception? error) {
     if (error == null) {
-      return 'An unexpected error occurred';
+      return 'An unexpected error occurred'.tr();
     }
-
     final errorString = error.toString().toLowerCase();
-
     if (errorString.contains('timeout') || errorString.contains('timed out')) {
-      return 'Request timed out. Please check your connection and try again.';
+      return 'Request timed out. Please check your connection and try again.'
+          .tr();
     } else if (errorString.contains('network') ||
         errorString.contains('socket') ||
         errorString.contains('connection')) {
-      return 'Network error. Please check your internet connection and try again.';
-    } else if (errorString.contains('401') || errorString.contains('unauthorized')) {
-      return 'Authentication failed. Please log in again.';
-    } else if (errorString.contains('403') || errorString.contains('forbidden')) {
-      return 'Access denied. Please contact support.';
-    } else if (errorString.contains('404') || errorString.contains('not found')) {
-      return 'The requested information was not found.';
+      return 'Network error. Please check your internet connection and try again.'
+          .tr();
+    } else if (errorString.contains('401') ||
+        errorString.contains('unauthorized')) {
+      return 'Authentication failed. Please log in again.'.tr();
+    } else if (errorString.contains('403') ||
+        errorString.contains('forbidden')) {
+      return 'Access denied. Please contact support.'.tr();
+    } else if (errorString.contains('404') ||
+        errorString.contains('not found')) {
+      return 'The requested information was not found.'.tr();
     } else if (errorString.contains('500') ||
         errorString.contains('server error')) {
-      return 'Server error. Please try again later.';
+      return 'Server error. Please try again later.'.tr();
     }
-
-    return 'Failed to fetch motor details. Please try again.';
+    return 'Failed to fetch motor details. Please try again.'.tr();
   }
-
-  /// Clear response cache
+  static void _validateResponse(
+    MotorDetailsResponse response,
+    MotorDetailsRequest request,
+  ) {
+    if (response.data == null) {
+      AppLogger.d('⚠️ [MOTOR_DETAILS_SERVICE] Response data is null');
+      return;
+    }
+    final data = response.data!;
+    if (data.vehicleInfo != null) {
+      final vehicleInfo = data.vehicleInfo!;
+      final criticalFields = {
+        'ChassisNumber': vehicleInfo.chassisNumber,
+        'SequenceNumber': vehicleInfo.sequenceNumber,
+        'MakeCode': vehicleInfo.makeCode,
+        'ModelCode': vehicleInfo.modelCode,
+        'ColorCode': vehicleInfo.colorCode,
+        'RepairTypeCode': vehicleInfo.repairTypeCode,
+        'PlateNumber': vehicleInfo.plateNumber,
+      };
+      final nullFields = <String>[];
+      final emptyFields = <String>[];
+      criticalFields.forEach((field, value) {
+        if (value == null) {
+          nullFields.add(field);
+        } else if (value.isEmpty) {
+          emptyFields.add(field);
+        }
+      });
+      if (nullFields.isNotEmpty || emptyFields.isNotEmpty) {
+        AppLogger.d(
+          '⚠️ [MOTOR_DETAILS_SERVICE] VehicleInfo validation issues:',
+        );
+        if (nullFields.isNotEmpty) {
+          AppLogger.d('   - Null fields: ${nullFields.join(", ")}');
+        }
+        if (emptyFields.isNotEmpty) {
+          AppLogger.d('   - Empty fields: ${emptyFields.join(", ")}');
+        }
+        AppLogger.d(
+          '   - Request: RegNo=${request.regNo}, InsuredIdNo=${request.insuredIdNo}, SequenceNo=${request.sequenceNo}',
+        );
+      } else {
+        AppLogger.d(
+          '✅ [MOTOR_DETAILS_SERVICE] VehicleInfo validation passed - all critical fields have values',
+        );
+      }
+    } else {
+      AppLogger.d('⚠️ [MOTOR_DETAILS_SERVICE] VehicleInfo is null in response');
+    }
+    if (data.insuredInfo == null) {
+      AppLogger.d('⚠️ [MOTOR_DETAILS_SERVICE] InsuredInfo is null in response');
+    }
+  }
   static void clearCache() {
     _responseCache.clear();
   }
 }
-
-/// Cached response wrapper
 class _CachedResponse {
   final MotorDetailsResponse response;
   final DateTime timestamp;
-
-  _CachedResponse({
-    required this.response,
-    required this.timestamp,
-  });
-
+  _CachedResponse({required this.response, required this.timestamp});
   bool get isValid {
     return DateTime.now().difference(timestamp) <
         MotorDetailsService._cacheValidityDuration;

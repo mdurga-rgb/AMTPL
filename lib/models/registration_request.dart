@@ -10,7 +10,6 @@ class RegistrationRequest {
   final String? lang;
   final String? deviceID;
   final String? fcmId;
-
   RegistrationRequest({
     this.insuredIdNo,
     this.emailId,
@@ -24,7 +23,6 @@ class RegistrationRequest {
     this.deviceID,
     this.fcmId,
   });
-
   Map<String, dynamic> toJson() {
     return {
       'InsuredIdNo': insuredIdNo,
@@ -40,7 +38,6 @@ class RegistrationRequest {
       'FCMId': fcmId,
     };
   }
-
   factory RegistrationRequest.fromJson(Map<String, dynamic> json) {
     return RegistrationRequest(
       insuredIdNo: json['InsuredIdNo'],

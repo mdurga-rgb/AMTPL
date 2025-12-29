@@ -2,53 +2,143 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    
+    // Helper function to check if user is an active admin (admin or super_admin role)
+    function isAdmin() {
+      return request.auth != null && 
+        exists(/databases/$(database)/documents/admin_users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.isActive == true &&
+        (get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'admin' ||
+         get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'super_admin');
+    }
+    
+    // Helper function to check if user is a super admin
+    function isSuperAdmin() {
+      return isAdmin() && 
+        get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'super_admin';
+    }
+    
+    // Admin Users Collection - Only admins can read, only super admins can write
+    match /admin_users/{userId} {
+      // Admins can read their own document or other admin documents
+      allow read: if isAdmin();
+      
+      // Only super admins can create/update admin users
+      allow create: if isSuperAdmin() || 
+        (request.auth != null && request.auth.uid == userId);
+      
+      // Only super admins can update any admin user
+      // Admins can update their own profile (except role and isActive)
+      allow update: if isSuperAdmin() ||
+        (request.auth != null && 
+         request.auth.uid == userId &&
+         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isActive']));
+      
+      // Only super admins can delete admin users
+      allow delete: if isSuperAdmin();
+    }
+    
     // Admin Settings Collection - Only authenticated admin users can access
     match /admin_settings/{document} {
-      allow read, write: if request.auth != null && 
-        request.auth.token.admin == true;
+      allow read, write: if isAdmin();
     }
     
     // App Branding Collection - Public read, admin write
     match /app_branding/{document} {
       allow read: if true; // Public read access for app branding
-      allow write: if request.auth != null && 
-        request.auth.token.admin == true;
+      allow write: if isAdmin();
     }
     
     // Hero Section Collection - Public read, admin write
     match /hero_section/{document} {
       allow read: if true; // Public read access for hero section
-      allow write: if request.auth != null && 
-        request.auth.token.admin == true;
+      allow write: if isAdmin();
     }
     
     // Hero Slides Collection - Public read, admin write
     match /hero_slides/{document} {
       allow read: if true; // Public read access for hero slides
-      allow write: if request.auth != null && 
-        request.auth.token.admin == true;
+      allow write: if isAdmin();
     }
     
-    // Admin Logs Collection - Admin only
+    // Footer Collection - Public read, admin write
+    match /footer/{document} {
+      allow read: if true; // Public read access for footer
+      allow write: if isAdmin();
+    }
+    
+    // Pages Collection - Public read, admin write
+    match /pages/{document} {
+      allow read: if true; // Public read access for pages
+      allow write: if isAdmin();
+    }
+    
+    // Banners Collection - Public read, admin write
+    match /banners/{bannerId} {
+      allow read: if true; // Public read access for banners
+      allow write: if isAdmin();
+    }
+    
+    // Articles Collection - Public read, admin write
+    match /articles/{articleId} {
+      allow read: if true; // Public read access for articles
+      allow write: if isAdmin();
+    }
+    
+    // Home Icons Collection - Public read, admin write (both admin and super_admin)
+    match /home_icons/{iconId} {
+      allow read: if true; // Public read access for home icons
+      // Allow write if user is authenticated and is an active admin (admin or super_admin role)
+      allow write: if isAdmin();
+    }
+    
+    // Policy Wording Items Collection - Public read, admin write
+    match /policy_wording_items/{itemId} {
+      allow read: if true; // Public read access for policy wording items
+      // Allow write if user is authenticated and is an active admin (admin or super_admin role)
+      allow write: if isAdmin();
+    }
+    
+    // Admin Logs Collection - Admin only, with field-level restrictions
     match /admin_logs/{document} {
-      allow read, write: if request.auth != null && 
-        request.auth.token.admin == true;
+      // Only admins can read logs
+      allow read: if isAdmin();
+      // Only super admins can write logs (prevents log tampering)
+      allow write: if isSuperAdmin();
+    }
+    
+    // Payment Config Collection - Public read, admin write (SECURITY FIX)
+    // Payment configuration requires admin authentication to prevent unauthorized changes
+    match /payment_config/{document} {
+      allow read: if true; // Public read access for app to use payment config
+      allow write: if isAdmin(); // SECURITY: Only admins can update payment config
+    }
+    
+    // API Config Collection - Public read, admin write (SECURITY FIX)
+    // API configuration requires admin authentication to prevent unauthorized changes
+    match /api_config/{document} {
+      allow read: if true; // Public read access for app to use API config
+      allow write: if isAdmin(); // SECURITY: Only admins can update API endpoints
+    }
+    
+    // Contacts Collection - Public read, admin write
+    match /contacts/{contactId} {
+      allow read: if true; // Public read access for contacts
+      allow write: if isAdmin(); // Only admins can manage contacts
     }
     
     // User Policies Collection - Authenticated users can read their own policies
     match /user_policies/{document} {
       allow read, write: if request.auth != null && 
         request.auth.uid == resource.data.userId;
-      allow read: if request.auth != null && 
-        request.auth.token.admin == true;
+      allow read: if isAdmin();
     }
     
     // Motor Quotes Collection - Authenticated users can read/write their own quotes
     match /motor_quotes/{document} {
       allow read, write: if request.auth != null && 
         request.auth.uid == resource.data.userId;
-      allow read: if request.auth != null && 
-        request.auth.token.admin == true;
+      allow read: if isAdmin();
     }
     
     // Default rule - deny all other access

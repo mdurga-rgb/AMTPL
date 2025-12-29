@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/motor_ddl_response.dart';
 import '../../config/theme.dart';
-import '../../core/utils/rtl_helper.dart';
 import 'shimmer_loading.dart';
-
 class MaterialDropdown extends StatelessWidget {
   final List<DropdownItem> items;
   final String? selectedValue;
@@ -15,7 +13,6 @@ class MaterialDropdown extends StatelessWidget {
   final Function(String?)? onChanged;
   final String? Function(String?)? validator;
   final String language;
-
   const MaterialDropdown({
     super.key,
     required this.items,
@@ -29,13 +26,11 @@ class MaterialDropdown extends StatelessWidget {
     this.validator,
     this.language = 'en',
   });
-
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
       return _buildLoadingState(context);
     }
-
     return DropdownMenu<String>(
       width: double.infinity,
       enabled: isEnabled,
@@ -55,6 +50,10 @@ class MaterialDropdown extends StatelessWidget {
       enableSearch: items.length > 5,
       requestFocusOnTap: true,
       menuHeight: MediaQuery.of(context).size.height * 0.4,
+      menuStyle: MenuStyle(
+        backgroundColor: WidgetStateProperty.all(Colors.white),
+        elevation: WidgetStateProperty.all(4),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
@@ -78,7 +77,7 @@ class MaterialDropdown extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
+          borderSide: BorderSide(
             color: AppColors.borderFocused,
             width: 2,
           ),
@@ -97,7 +96,6 @@ class MaterialDropdown extends StatelessWidget {
       ),
     );
   }
-
   Widget _buildLoadingState(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

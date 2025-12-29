@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ionicons/ionicons.dart';
 import '../../config/theme.dart';
-
 class StepProgressIndicator extends StatefulWidget {
   final int currentStep;
   final int totalSteps;
@@ -11,7 +10,6 @@ class StepProgressIndicator extends StatefulWidget {
   final Color? completedColor;
   final double? height;
   final bool showLabels;
-
   const StepProgressIndicator({
     super.key,
     required this.currentStep,
@@ -23,16 +21,13 @@ class StepProgressIndicator extends StatefulWidget {
     this.height,
     this.showLabels = true,
   });
-
   @override
   State<StepProgressIndicator> createState() => _StepProgressIndicatorState();
 }
-
 class _StepProgressIndicatorState extends State<StepProgressIndicator>
     with TickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _progressAnimation;
-
   @override
   void initState() {
     super.initState();
@@ -48,7 +43,6 @@ class _StepProgressIndicatorState extends State<StepProgressIndicator>
     );
     _animationController.forward();
   }
-
   @override
   void didUpdateWidget(StepProgressIndicator oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -62,20 +56,17 @@ class _StepProgressIndicatorState extends State<StepProgressIndicator>
       _animationController.forward(from: 0);
     }
   }
-
   @override
   void dispose() {
     _animationController.dispose();
     super.dispose();
   }
-
   @override
   Widget build(BuildContext context) {
     final activeColor = widget.activeColor ?? AppColors.primary;
     final inactiveColor = widget.inactiveColor ?? AppColors.border;
     final completedColor = widget.completedColor ?? AppColors.primary;
     final height = widget.height ?? 4.0;
-
     return Column(
       children: [
         Container(
@@ -107,7 +98,6 @@ class _StepProgressIndicatorState extends State<StepProgressIndicator>
       ],
     );
   }
-
   Widget _buildStepLabels(
     Color activeColor,
     Color completedColor,
@@ -119,7 +109,6 @@ class _StepProgressIndicatorState extends State<StepProgressIndicator>
         final isActive = index == widget.currentStep;
         final isCompleted = index < widget.currentStep;
         final label = widget.stepLabels![index];
-
         return Expanded(
           child: Row(
             children: [
@@ -187,7 +176,6 @@ class _StepProgressIndicatorState extends State<StepProgressIndicator>
     );
   }
 }
-
 class StepIndicator extends StatelessWidget {
   final int currentStep;
   final int totalSteps;
@@ -195,7 +183,6 @@ class StepIndicator extends StatelessWidget {
   final Color? activeColor;
   final Color? inactiveColor;
   final Color? completedColor;
-
   const StepIndicator({
     super.key,
     required this.currentStep,
@@ -205,13 +192,11 @@ class StepIndicator extends StatelessWidget {
     this.inactiveColor,
     this.completedColor,
   });
-
   @override
   Widget build(BuildContext context) {
     final activeColor = this.activeColor ?? AppColors.primary;
     final inactiveColor = this.inactiveColor ?? AppColors.border;
     final completedColor = this.completedColor ?? AppColors.primary;
-
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -233,7 +218,6 @@ class StepIndicator extends StatelessWidget {
               final isActive = index == currentStep;
               final isCompleted = index < currentStep;
               final isLast = index == totalSteps - 1;
-
               return Expanded(
                 child: Row(
                   children: [
@@ -266,7 +250,6 @@ class StepIndicator extends StatelessWidget {
                   final title = entry.value;
                   final isActive = index == currentStep;
                   final isCompleted = index < currentStep;
-
                   return Expanded(
                     child: Text(
                       title,
@@ -292,7 +275,6 @@ class StepIndicator extends StatelessWidget {
       ),
     );
   }
-
   Widget _buildStepCircle(
     int index,
     bool isActive,
@@ -336,10 +318,3 @@ class StepIndicator extends StatelessWidget {
     );
   }
 }
-
-
-
-
-
-
-

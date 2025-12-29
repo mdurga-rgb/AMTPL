@@ -4,7 +4,6 @@ class LoginRequest {
   final String? deviceId;
   final String? fcmId;
   final String? mobileAppVersion;
-
   LoginRequest({
     this.identityNo,
     this.ipAddress,
@@ -12,7 +11,6 @@ class LoginRequest {
     this.fcmId,
     this.mobileAppVersion,
   });
-
   Map<String, dynamic> toJson() {
     return {
       'IdentityNo': identityNo,
@@ -22,7 +20,6 @@ class LoginRequest {
       'MobileAppVersion': mobileAppVersion,
     };
   }
-
   factory LoginRequest.fromJson(Map<String, dynamic> json) {
     return LoginRequest(
       identityNo: json['IdentityNo'],

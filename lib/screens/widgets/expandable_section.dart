@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../config/theme.dart';
-
 class ExpandableSection extends StatefulWidget {
   final String title;
   final Widget child;
@@ -10,7 +9,6 @@ class ExpandableSection extends StatefulWidget {
   final Color? iconColor;
   final EdgeInsets? padding;
   final EdgeInsets? margin;
-
   const ExpandableSection({
     super.key,
     required this.title,
@@ -22,17 +20,14 @@ class ExpandableSection extends StatefulWidget {
     this.padding,
     this.margin,
   });
-
   @override
   State<ExpandableSection> createState() => _ExpandableSectionState();
 }
-
 class _ExpandableSectionState extends State<ExpandableSection>
     with TickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _expandAnimation;
   bool _isExpanded = false;
-
   @override
   void initState() {
     super.initState();
@@ -49,13 +44,11 @@ class _ExpandableSectionState extends State<ExpandableSection>
       _animationController.value = 1.0;
     }
   }
-
   @override
   void dispose() {
     _animationController.dispose();
     super.dispose();
   }
-
   void _toggleExpanded() {
     setState(() {
       _isExpanded = !_isExpanded;
@@ -66,7 +59,6 @@ class _ExpandableSectionState extends State<ExpandableSection>
       }
     });
   }
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -84,7 +76,6 @@ class _ExpandableSectionState extends State<ExpandableSection>
       ),
       child: Column(
         children: [
-          // Header
           Material(
             color: AppColors.transparent,
             child: InkWell(
@@ -132,7 +123,6 @@ class _ExpandableSectionState extends State<ExpandableSection>
               ),
             ),
           ),
-          // Content
           AnimatedBuilder(
             animation: _expandAnimation,
             builder: (context, child) {
@@ -154,9 +144,9 @@ class _ExpandableSectionState extends State<ExpandableSection>
     );
   }
 }
-
 class ExpandableCard extends StatefulWidget {
-  final String title;
+  final String? title;
+  final Widget? headerWidget;
   final Widget child;
   final IconData? icon;
   final bool initiallyExpanded;
@@ -164,10 +154,10 @@ class ExpandableCard extends StatefulWidget {
   final Color? headerColor;
   final EdgeInsets? padding;
   final EdgeInsets? margin;
-
   const ExpandableCard({
     super.key,
-    required this.title,
+    this.title,
+    this.headerWidget,
     required this.child,
     this.icon,
     this.initiallyExpanded = false,
@@ -175,19 +165,19 @@ class ExpandableCard extends StatefulWidget {
     this.headerColor,
     this.padding,
     this.margin,
-  });
-
+  }) : assert(
+          title != null || headerWidget != null,
+          'Either title or headerWidget must be provided',
+        );
   @override
   State<ExpandableCard> createState() => _ExpandableCardState();
 }
-
 class _ExpandableCardState extends State<ExpandableCard>
     with TickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _expandAnimation;
   late Animation<double> _rotationAnimation;
   bool _isExpanded = false;
-
   @override
   void initState() {
     super.initState();
@@ -207,13 +197,11 @@ class _ExpandableCardState extends State<ExpandableCard>
       _animationController.value = 1.0;
     }
   }
-
   @override
   void dispose() {
     _animationController.dispose();
     super.dispose();
   }
-
   void _toggleExpanded() {
     setState(() {
       _isExpanded = !_isExpanded;
@@ -224,7 +212,6 @@ class _ExpandableCardState extends State<ExpandableCard>
       }
     });
   }
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -236,7 +223,6 @@ class _ExpandableCardState extends State<ExpandableCard>
       ),
       child: Column(
         children: [
-          // Header
           Material(
             color: AppColors.transparent,
             child: InkWell(
@@ -255,13 +241,14 @@ class _ExpandableCardState extends State<ExpandableCard>
                       const SizedBox(width: 12),
                     ],
                     Expanded(
-                      child: Text(
-                        widget.title,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      child: widget.headerWidget ??
+                          Text(
+                            widget.title ?? '',
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                     ),
                     AnimatedBuilder(
                       animation: _rotationAnimation,
@@ -281,7 +268,6 @@ class _ExpandableCardState extends State<ExpandableCard>
               ),
             ),
           ),
-          // Content
           AnimatedBuilder(
             animation: _expandAnimation,
             builder: (context, child) {

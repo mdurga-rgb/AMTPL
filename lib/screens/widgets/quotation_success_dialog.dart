@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:ionicons/ionicons.dart';
 import '../../config/theme.dart';
 import '../../models/quotation_response.dart';
-
+import 'package:easy_localization/easy_localization.dart';
 class QuotationSuccessDialog extends StatelessWidget {
   final QuotationResponse quotation;
   final VoidCallback? onViewDetails;
   final VoidCallback? onGoToDashboard;
-
+  final VoidCallback? onOk;
   const QuotationSuccessDialog({
     super.key,
     required this.quotation,
     this.onViewDetails,
     this.onGoToDashboard,
+    this.onOk,
   });
-
   @override
   Widget build(BuildContext context) {
     return Dialog(
@@ -37,7 +37,6 @@ class QuotationSuccessDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Success Icon
             Container(
               width: 80,
               height: 80,
@@ -59,7 +58,6 @@ class QuotationSuccessDialog extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            // Title
             Text(
               'Quotation Saved Successfully!',
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -69,7 +67,6 @@ class QuotationSuccessDialog extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
-            // Quotation Number
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -98,60 +95,75 @@ class QuotationSuccessDialog extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            // Message
             Text(
-              quotation.displayMessage,
+              quotation.getDisplayMessage(context),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: AppColors.textSecondary,
               ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 32),
-            // Action Buttons
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: onViewDetails,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                      side: BorderSide(color: AppColors.primary),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+            if (onOk != null)
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: onOk,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: AppColors.background,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Text('View Details'),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
+                  child: Text('OK'.tr()),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: onGoToDashboard,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.background,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: onViewDetails,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: BorderSide(color: AppColors.primary),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text('View Details'.tr()),
                     ),
-                    child: const Text('Go to Dashboard'),
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: onGoToDashboard,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.background,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: Text('Go to Dashboard'.tr()),
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
     );
   }
-
   static void show(
     BuildContext context, {
     required QuotationResponse quotation,
     VoidCallback? onViewDetails,
     VoidCallback? onGoToDashboard,
+    VoidCallback? onOk,
   }) {
     showDialog(
       context: context,
@@ -160,19 +172,17 @@ class QuotationSuccessDialog extends StatelessWidget {
         quotation: quotation,
         onViewDetails: onViewDetails,
         onGoToDashboard: onGoToDashboard,
+        onOk: onOk,
       ),
     );
   }
 }
-
 class QuotationLoadingDialog extends StatelessWidget {
   final String message;
-
   const QuotationLoadingDialog({
     super.key,
     this.message = 'Processing your quotation...',
   });
-
   @override
   Widget build(BuildContext context) {
     return Dialog(
@@ -188,7 +198,6 @@ class QuotationLoadingDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Loading Animation
             SizedBox(
               width: 60,
               height: 60,
@@ -198,7 +207,6 @@ class QuotationLoadingDialog extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            // Message
             Text(
               message,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -220,7 +228,6 @@ class QuotationLoadingDialog extends StatelessWidget {
       ),
     );
   }
-
   static void show(BuildContext context, {String? message}) {
     showDialog(
       context: context,
@@ -230,15 +237,7 @@ class QuotationLoadingDialog extends StatelessWidget {
       ),
     );
   }
-
   static void hide(BuildContext context) {
     Navigator.of(context).pop();
   }
 }
-
-
-
-
-
-
-

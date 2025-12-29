@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 import '../../config/theme.dart';
 import '../../core/providers/language_provider.dart';
 import '../../core/utils/rtl_helper.dart';
-
+import '../../core/utils/form_helper.dart';
+import 'package:easy_localization/easy_localization.dart';
+import '../../core/utils/app_logger.dart';
 class HijriDatePicker extends StatefulWidget {
   final String? initialValue;
   final String? label;
@@ -12,7 +14,6 @@ class HijriDatePicker extends StatefulWidget {
   final Function(String)? onChanged;
   final String? Function(String?)? validator;
   final bool isEnabled;
-
   const HijriDatePicker({
     super.key,
     this.initialValue,
@@ -23,65 +24,51 @@ class HijriDatePicker extends StatefulWidget {
     this.validator,
     this.isEnabled = true,
   });
-
   @override
   State<HijriDatePicker> createState() => _HijriDatePickerState();
 }
-
 class _HijriDatePickerState extends State<HijriDatePicker> {
   late TextEditingController _controller;
   String? _selectedDate;
-
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.initialValue ?? '');
     _selectedDate = widget.initialValue;
   }
-
   @override
   void didUpdateWidget(HijriDatePicker oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Update controller when initialValue changes
     if (oldWidget.initialValue != widget.initialValue) {
       _controller.text = widget.initialValue ?? '';
       _selectedDate = widget.initialValue;
     }
   }
-
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
-
   Future<void> _selectDate() async {
     if (!widget.isEnabled) return;
-
     final DateTime now = DateTime.now();
     final DateTime firstDate = DateTime(now.year - 100);
     final DateTime lastDate = DateTime(now.year + 1);
-
-    // Determine initial date - use current date if parsing fails or date is null
     DateTime initialDate = DateTime.now();
     if (_selectedDate != null && _selectedDate!.isNotEmpty) {
       final parsedDate = _parseHijriDate(_selectedDate!);
-      // Only use parsed date if it's valid (not in the far future)
       if (parsedDate.year <= now.year + 1) {
         initialDate = parsedDate;
       }
     }
-
-    // Get locale for date picker
     final languageProvider = Provider.of<LanguageProvider>(context, listen: false);
     final locale = languageProvider.locale;
-    
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: initialDate,
       firstDate: firstDate,
       lastDate: lastDate,
-      locale: locale, // Ensure date picker respects language
+      locale: locale,
       builder: (context, child) {
         return Directionality(
           textDirection: languageProvider.textDirection,
@@ -96,7 +83,6 @@ class _HijriDatePickerState extends State<HijriDatePicker> {
         );
       },
     );
-
     if (picked != null) {
       final String hijriDate = _convertToHijri(picked);
       setState(() {
@@ -106,92 +92,91 @@ class _HijriDatePickerState extends State<HijriDatePicker> {
       widget.onChanged?.call(hijriDate);
     }
   }
-
   DateTime _parseHijriDate(String hijriDate) {
     try {
-      // Remove time component if present
       hijriDate = hijriDate.split(' ')[0].trim();
-
-      // Handle DD/MM/YYYY format
       if (hijriDate.contains('/')) {
         final parts = hijriDate.split('/');
         if (parts.length == 3) {
           final day = int.parse(parts[0]);
           final month = int.parse(parts[1]);
           final year = int.parse(parts[2]);
-          // Convert Hijri to Gregorian approximation
-          final gregorianYear = year + 579; // Simple approximation
-          print(
+          final gregorianYear = year + 579;
+          AppLogger.d(
             '🔍 [HIJRI_DATE_PICKER] Parsed DD/MM/YYYY: $hijriDate -> $gregorianYear-$month-$day',
           );
           return DateTime(gregorianYear, month, day);
         }
       }
-
-      // Handle MM-YYYY or MM-YY format (e.g., "07-1382")
       if (hijriDate.contains('-')) {
         final parts = hijriDate.split('-');
         if (parts.length == 2) {
           final month = int.parse(parts[0]);
           int year = int.parse(parts[1]);
-
-          // If year < 100, it's a 2-digit year
           if (year < 100) {
-            year += 1300; // Assume 14xx Hijri
+            year += 1300;
           }
-
-          // Convert Hijri to Gregorian approximation
           final gregorianYear = year + 579;
-          print(
+          AppLogger.d(
             '🔍 [HIJRI_DATE_PICKER] Parsed MM-YYYY: $hijriDate -> $gregorianYear-$month-01',
           );
-          return DateTime(gregorianYear, month, 1); // Use 1st of month
+          return DateTime(gregorianYear, month, 1);
         }
       }
-
-      // Handle YYYY-MM-DD format
       if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(hijriDate)) {
-        print('🔍 [HIJRI_DATE_PICKER] Parsed YYYY-MM-DD: $hijriDate');
+        AppLogger.d('🔍 [HIJRI_DATE_PICKER] Parsed YYYY-MM-DD: $hijriDate');
         return DateTime.parse(hijriDate);
       }
     } catch (e) {
-      print('⚠️ [HIJRI_DATE_PICKER] Error parsing date: $hijriDate - $e');
+      AppLogger.d('⚠️ [HIJRI_DATE_PICKER] Error parsing date: $hijriDate - $e');
     }
-
-    print('⚠️ [HIJRI_DATE_PICKER] Failed to parse, using current date');
+    AppLogger.d('⚠️ [HIJRI_DATE_PICKER] Failed to parse, using current date');
     return DateTime.now();
   }
-
   String _convertToHijri(DateTime gregorianDate) {
-    // This is a simplified conversion
-    // In a real app, you would use a proper Hijri calendar library
-    // For now, we'll just format it as DD/MM/YYYY
     final day = gregorianDate.day.toString().padLeft(2, '0');
     final month = gregorianDate.month.toString().padLeft(2, '0');
     final year = gregorianDate.year;
-
-    // Simple approximation for Hijri year (subtract 579)
     final hijriYear = year - 579;
-
     return '$day/$month/$hijriYear';
   }
-
+  String _getCleanLabel() {
+    if (widget.label == null) return '';
+    final label = widget.label!.trim();
+    if (label.endsWith(' *')) {
+      return label.substring(0, label.length - 2);
+    }
+    return label;
+  }
+  bool _isFieldRequired() {
+    if (widget.label != null && widget.label!.trim().endsWith(' *')) {
+      return true;
+    }
+    return false;
+  }
   @override
   Widget build(BuildContext context) {
     final isRtl = RtlHelper.isArabic(context);
-    
+    final isRequired = _isFieldRequired();
+    final cleanLabel = _getCleanLabel();
     return Column(
       crossAxisAlignment: RtlHelper.getCrossAxisAlignment(context),
       children: [
         if (widget.label != null) ...[
-          Text(
-            widget.label!,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w500,
+          if (isRequired)
+            FormHelper.buildRequiredLabel(context, cleanLabel)
+          else
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                cleanLabel,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w500,
+                ),
+                textAlign: RtlHelper.getTextAlign(context),
+              ),
             ),
-            textAlign: RtlHelper.getTextAlign(context),
-          ),
           const SizedBox(height: 8),
         ],
         TextFormField(
@@ -201,12 +186,16 @@ class _HijriDatePickerState extends State<HijriDatePicker> {
           onTap: _selectDate,
           textAlign: RtlHelper.getTextAlign(context),
           decoration: InputDecoration(
-            hintText: widget.hint ?? 'Select Hijri date',
-            // Use suffixIcon for RTL, prefixIcon for LTR
+            hintText: widget.hint ?? 'Select Hijri date'.tr(),
             prefixIcon: isRtl ? null : const Icon(Icons.calendar_today),
-            suffixIcon: isRtl 
-                ? const Icon(Icons.calendar_today)
-                : const Icon(Icons.arrow_drop_down),
+            suffixIcon: !widget.isEnabled
+                ? const Icon(
+                    Icons.lock,
+                    color: AppColors.textSecondary,
+                  )
+                : (isRtl
+                    ? const Icon(Icons.calendar_today)
+                    : const Icon(Icons.arrow_drop_down)),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: BorderSide(
@@ -222,11 +211,15 @@ class _HijriDatePickerState extends State<HijriDatePicker> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: AppColors.borderFocused),
+              borderSide: BorderSide(color: AppColors.borderFocused),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: const BorderSide(color: AppColors.error),
+            ),
+            disabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: AppColors.border),
             ),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
@@ -248,36 +241,30 @@ class _HijriDatePickerState extends State<HijriDatePicker> {
     );
   }
 }
-
 class HijriDatePickerDialog extends StatefulWidget {
   final DateTime? initialDate;
   final DateTime? firstDate;
   final DateTime? lastDate;
-
   const HijriDatePickerDialog({
     super.key,
     this.initialDate,
     this.firstDate,
     this.lastDate,
   });
-
   @override
   State<HijriDatePickerDialog> createState() => _HijriDatePickerDialogState();
 }
-
 class _HijriDatePickerDialogState extends State<HijriDatePickerDialog> {
   DateTime? _selectedDate;
-
   @override
   void initState() {
     super.initState();
     _selectedDate = widget.initialDate;
   }
-
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Select Hijri Date'),
+      title: Text('Select Hijri Date'.tr()),
       content: SizedBox(
         width: 300,
         height: 300,
@@ -295,14 +282,14 @@ class _HijriDatePickerDialogState extends State<HijriDatePickerDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text('Cancel'.tr()),
         ),
         ElevatedButton(
           onPressed:
               _selectedDate != null
                   ? () => Navigator.of(context).pop(_selectedDate)
                   : null,
-          child: const Text('Select'),
+          child: Text('Select'.tr()),
         ),
       ],
     );

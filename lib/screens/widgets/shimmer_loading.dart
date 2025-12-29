@@ -1,25 +1,20 @@
 import 'package:flutter/material.dart';
-
 class ShimmerLoading extends StatefulWidget {
   final double width;
   final double height;
   final BorderRadius? borderRadius;
-
   const ShimmerLoading({
     super.key,
     this.width = double.infinity,
     this.height = 56,
     this.borderRadius,
   });
-
   @override
   State<ShimmerLoading> createState() => _ShimmerLoadingState();
 }
-
 class _ShimmerLoadingState extends State<ShimmerLoading>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-
   @override
   void initState() {
     super.initState();
@@ -28,13 +23,11 @@ class _ShimmerLoadingState extends State<ShimmerLoading>
       duration: const Duration(milliseconds: 1500),
     )..repeat();
   }
-
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
-
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -65,4 +58,3 @@ class _ShimmerLoadingState extends State<ShimmerLoading>
     );
   }
 }
-

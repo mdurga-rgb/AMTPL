@@ -1,70 +1,82 @@
+import 'package:easy_localization/easy_localization.dart';
+import '../core/utils/app_logger.dart';
 class MotorDetailsResponse {
   final bool success;
   final String? message;
   final MotorDetailsData? data;
   final String? error;
-
   MotorDetailsResponse({
     required this.success,
     this.message,
     this.data,
     this.error,
   });
-
   factory MotorDetailsResponse.fromJson(Map<String, dynamic> json) {
-    // Handle the actual API response format
     bool success = false;
     String? error;
-
     if (json.containsKey('St')) {
       final status = json['St'];
       if (status is Map<String, dynamic>) {
         final statusCode = status['StatusCode'];
+        final statusDesc = status['StatusDesc'] ?? '';
         if (statusCode == 'S' || statusCode == 'Success') {
           success = true;
         } else {
-          // Even if status is F (failure), we can still use the data if it exists
-          // The server might return useful data even with an error status
-          success = true; // Allow data extraction even with error status
-          error =
-              status['StatusDesc'] ??
-              'API Warning'; // Change to warning instead of error
+          final hasVehicleInfo =
+              json.containsKey('VehicleInfo') &&
+              json['VehicleInfo'] != null &&
+              json['VehicleInfo'] is Map;
+          if (hasVehicleInfo) {
+            final vehicleInfo = json['VehicleInfo'] as Map;
+            final hasData =
+                vehicleInfo['ChassisNumber'] != null ||
+                vehicleInfo['SequenceNumber'] != null ||
+                vehicleInfo['MakeCode'] != null;
+            if (hasData) {
+              success = true;
+              error = statusDesc.isNotEmpty ? statusDesc : 'API Warning'.tr();
+            } else {
+              success = false;
+              error =
+                  statusDesc.isNotEmpty
+                      ? statusDesc
+                      : 'API request failed'.tr();
+            }
+          } else {
+            success = false;
+            error =
+                statusDesc.isNotEmpty ? statusDesc : 'API request failed'.tr();
+          }
         }
       }
     } else {
-      // Fallback to other success indicators
       if (json.containsKey('success')) {
         success = json['success'] ?? false;
       } else if (json.containsKey('isSuccess')) {
         success = json['isSuccess'] ?? false;
       } else {
-        success = true; // Assume success if we have data
+        success = true;
       }
     }
-
     if (!success) {
-      error = error ?? json['error'] ?? json['message'] ?? 'Unknown error';
+      error =
+          error ??
+          json['error'.tr()] ??
+          json['message'] ??
+          'Unknown error'.tr();
     }
-
-    // Try to get data from different possible locations
     Map<String, dynamic>? dataJson;
-
-    // Check for nested data
     if (json.containsKey('data') && json['data'] != null) {
       dataJson = json['data'];
     } else if (json.containsKey('result') && json['result'] != null) {
       dataJson = json['result'];
-    } else if (json.containsKey('Data') && json['Data'] != null) {
-      // Try capitalized 'Data' field
-      dataJson = json['Data'];
-    } else if (json.containsKey('Result') && json['Result'] != null) {
-      // Try capitalized 'Result' field
-      dataJson = json['Result'];
+    } else if (json.containsKey('Data'.tr()) && json['Data'.tr()] != null) {
+      dataJson = json['Data'.tr()];
+    } else if (json.containsKey('Result'.tr()) && json['Result'.tr()] != null) {
+      dataJson = json['Result'.tr()];
     } else if (success && json.isNotEmpty) {
-      // If no specific data field, try to use the whole response
       dataJson = json;
     }
-
     return MotorDetailsResponse(
       success: success,
       message: json['message'],
@@ -76,7 +88,6 @@ class MotorDetailsResponse {
     );
   }
 }
-
 class MotorDetailsData {
   final String? regNo;
   final String? vehDefType;
@@ -94,7 +105,6 @@ class MotorDetailsData {
   final List<DriverInfo>? driverInfo;
   final List<DeductableItem>? deductableList;
   final List<RepairItem>? repairList;
-
   MotorDetailsData({
     this.regNo,
     this.vehDefType,
@@ -113,9 +123,23 @@ class MotorDetailsData {
     this.deductableList,
     this.repairList,
   });
-
   factory MotorDetailsData.fromJson(Map<String, dynamic> json) {
     try {
+      VehicleInfo? vehicleInfo;
+      if (json['VehicleInfo'.tr()] != null) {
+        try {
+          if (json['VehicleInfo'.tr()] is Map) {
+            final vehicleInfoMap = json['VehicleInfo'.tr()] as Map;
+            final convertedMap =
+                vehicleInfoMap is Map<String, dynamic>
+                    ? vehicleInfoMap
+                    : Map<String, dynamic>.from(vehicleInfoMap);
+            vehicleInfo = VehicleInfo.fromJson(convertedMap);
+          }
+        } catch (e) {
+          vehicleInfo = null;
+        }
+      }
       return MotorDetailsData(
         regNo: json['RegNo']?.toString(),
         vehDefType: json['VehDefType']?.toString(),
@@ -125,39 +149,56 @@ class MotorDetailsData {
         customId: json['CustomId']?.toString(),
         ownerIdNo: json['OwnerIdNo']?.toString(),
         isTransferOfShip:
-            json['IsTransferOfShip'] == true ||
-            json['IsTransferOfShip'] == 'true',
+            json['IsTransferOfShip'.tr()] == true ||
+            json['IsTransferOfShip'.tr()] == 'true',
         vehicleModelYear:
-            json['VehicleModelYear'] is int
-                ? json['VehicleModelYear']
-                : int.tryParse(json['VehicleModelYear']?.toString() ?? '0') ??
+            json['VehicleModelYear'.tr()] is int
+                ? json['VehicleModelYear'.tr()]
+                : int.tryParse(
+                      json['VehicleModelYear'.tr()]?.toString() ?? '0',
+                    ) ??
                     0,
-        vehicleInfo:
-            json['VehicleInfo'] != null
-                ? VehicleInfo.fromJson(json['VehicleInfo'])
-                : null,
+        vehicleInfo: vehicleInfo,
         ownerInfo:
-            json['OwnerInfo'] != null
-                ? OwnerInfo.fromJson(json['OwnerInfo'])
+            json['OwnerInfo'.tr()] != null
+                ? OwnerInfo.fromJson(json['OwnerInfo'.tr()])
                 : null,
         insuredInfo:
-            json['InsuredInfo'] != null
-                ? InsuredInfo.fromJson(json['InsuredInfo'])
+            json['InsuredInfo'.tr()] != null
+                ? InsuredInfo.fromJson(json['InsuredInfo'.tr()])
                 : null,
         address:
             json['Address'] != null ? Address.fromJson(json['Address']) : null,
         driverInfo:
-            json['DriverInfo'] != null
-                ? (json['DriverInfo'] as List)
+            json['DriverInfo'.tr()] != null
+                ? (json['DriverInfo'.tr()] as List)
                     .map((e) => DriverInfo.fromJson(e))
                     .toList()
                 : null,
-        deductableList:
-            json['deductableList'] != null
-                ? (json['deductableList'] as List)
-                    .map((e) => DeductableItem.fromJson(e))
-                    .toList()
-                : null,
+        deductableList: () {
+          final deductableListKey =
+              json['deductableList'] ??
+              json['DeductableList'.tr()] ??
+              json['DeductibleList'.tr()];
+          if (deductableListKey != null) {
+            if (deductableListKey is List) {
+              final parsed =
+                  (deductableListKey)
+                      .map((e) {
+                        try {
+                          return DeductableItem.fromJson(e);
+                        } catch (err) {
+                          return null;
+                        }
+                      })
+                      .where((item) => item != null)
+                      .cast<DeductableItem>()
+                      .toList();
+              return parsed;
+            }
+          }
+          return null;
+        }(),
         repairList:
             json['repairList'] != null
                 ? (json['repairList'] as List)
@@ -170,7 +211,6 @@ class MotorDetailsData {
     }
   }
 }
-
 class VehicleInfo {
   final String? make;
   final String? model;
@@ -192,8 +232,16 @@ class VehicleInfo {
   final String? minVehicleValue;
   final String? maxVehicleValue;
   final String? makeCode;
+  final String? makeDesc;
+  final String? makeDescAr;
   final String? modelCode;
+  final String? modelDesc;
+  final String? modelDescAr;
   final String? vehicleTypeCode;
+  final String? vehicleTypeDesc;
+  final String? vehicleTypeDescAr;
+  final String? colorDesc;
+  final String? colorDescAr;
   final String? manufactureYear;
   final String? plateTypeCode;
   final String? plateNumber;
@@ -207,7 +255,6 @@ class VehicleInfo {
   final String? transmissionTypeCode;
   final String? usagePurposeCode;
   final String? weight;
-
   VehicleInfo({
     this.make,
     this.model,
@@ -229,8 +276,16 @@ class VehicleInfo {
     this.minVehicleValue,
     this.maxVehicleValue,
     this.makeCode,
+    this.makeDesc,
+    this.makeDescAr,
     this.modelCode,
+    this.modelDesc,
+    this.modelDescAr,
     this.vehicleTypeCode,
+    this.vehicleTypeDesc,
+    this.vehicleTypeDescAr,
+    this.colorDesc,
+    this.colorDescAr,
     this.manufactureYear,
     this.plateTypeCode,
     this.plateNumber,
@@ -245,57 +300,150 @@ class VehicleInfo {
     this.usagePurposeCode,
     this.weight,
   });
-
   factory VehicleInfo.fromJson(Map<String, dynamic> json) {
-    return VehicleInfo(
-      make: json['Make']?.toString(),
-      model: json['Model']?.toString(),
-      year: json['Year']?.toString(),
-      color: json['Color']?.toString(),
-      bodyType: json['BodyType']?.toString(),
-      engineNumber: json['EngineNumber']?.toString(),
-      chassisNumber: json['ChassisNumber']?.toString(),
-      vehicleIdTypeCode: json['VehicleIdTypeCode']?.toString(),
-      repairTypeCode: json['RepairTypeCode']?.toString(),
-      deductableCode: json['DeductableCode']?.toString(),
-      colorCode: json['ColorCode']?.toString(),
-      sequenceNumber: json['SequenceNumber']?.toString(),
-      customNumber: json['CustomNumber']?.toString(),
-      cylinders: json['Cylinders']?.toString(),
-      engineSize: json['EngineSize']?.toString(),
-      expectedAnnualMileage: json['ExpectedAnnualMileage']?.toString(),
-      vehicleValue: json['VehicleValue']?.toString(),
-      minVehicleValue: json['MinVehicleValue']?.toString(),
-      maxVehicleValue: json['MaxVehicleValue']?.toString(),
-      makeCode: json['MakeCode']?.toString(),
-      modelCode: json['ModelCode']?.toString(),
-      vehicleTypeCode: json['VehicleTypeCode']?.toString(),
-      manufactureYear: json['ManufactureYear']?.toString(),
-      plateTypeCode: json['PlateTypeCode']?.toString(),
-      plateNumber: json['PlateNumber']?.toString(),
-      firstPlateLetter: json['FirstPlateLetter']?.toString(),
-      secondPlateLetter: json['SecondPlateLetter']?.toString(),
-      thirdPlateLetter: json['ThirdPlateLetter']?.toString(),
-      nightParkingCode: json['NightParkingCode']?.toString(),
-      registrationCityCode: json['RegistrationCityCode']?.toString(),
-      registrationExpiryDate: json['RegistrationExpiryDate']?.toString(),
-      seatsCapacity: json['SeatsCapacity']?.toString(),
-      transmissionTypeCode: json['TransmissionTypeCode']?.toString(),
-      usagePurposeCode: json['UsagePurposeCode']?.toString(),
-      weight: json['weight']?.toString(),
-    );
+    String? toString(dynamic value) {
+      if (value == null) return null;
+      if (value is String) {
+        final trimmed = value.trim();
+        return trimmed.isEmpty ? null : trimmed;
+      }
+      if (value is num) {
+        return value.toString();
+      }
+      if (value is bool) {
+        return value.toString();
+      }
+      try {
+        final str = value.toString();
+        return str.isEmpty ? null : str;
+      } catch (e) {
+        return null;
+      }
+    }
+    T? safeGet<T>(dynamic json, String key) {
+      if (!json.containsKey(key)) {
+        AppLogger.d('⚠️ [VEHICLE_INFO] Key "$key" not found in JSON');
+        return null;
+      }
+      final value = json[key];
+      if (value == null) {
+        AppLogger.d('⚠️ [VEHICLE_INFO] Key "$key" is null');
+        return null;
+      }
+      if (value is T) {
+        return value;
+      }
+      try {
+        if (T == String) {
+          return toString(value) as T?;
+        }
+      } catch (e) {
+        AppLogger.d(
+          '⚠️ [VEHICLE_INFO] Error converting "$key" to ${T.toString()}: $e',
+        );
+      }
+      return null;
+    }
+    try {
+      AppLogger.d('🔍 [VEHICLE_INFO] Raw JSON values before conversion:');
+      AppLogger.d(
+        '   ChassisNumber: ${json['ChassisNumber'.tr()]} (type: ${json['ChassisNumber'.tr()]?.runtimeType})',
+      );
+      AppLogger.d(
+        '   SequenceNumber: ${json['SequenceNumber'.tr()]} (type: ${json['SequenceNumber'.tr()]?.runtimeType})',
+      );
+      AppLogger.d(
+        '   MakeCode: ${json['MakeCode'.tr()]} (type: ${json['MakeCode'.tr()]?.runtimeType})',
+      );
+      AppLogger.d(
+        '   ModelCode: ${json['ModelCode'.tr()]} (type: ${json['ModelCode'.tr()]?.runtimeType})',
+      );
+      AppLogger.d(
+        '   PlateNumber: ${json['PlateNumber'.tr()]} (type: ${json['PlateNumber'.tr()]?.runtimeType})',
+      );
+      AppLogger.d(
+        '   RepairTypeCode: ${json['RepairTypeCode'.tr()]} (type: ${json['RepairTypeCode'.tr()]?.runtimeType})',
+      );
+      AppLogger.d(
+        '   ColorCode: ${json['ColorCode'.tr()]} (type: ${json['ColorCode'.tr()]?.runtimeType})',
+      );
+      AppLogger.d(
+        '   ManufactureYear: ${json['ManufactureYear']} (type: ${json['ManufactureYear']?.runtimeType})',
+      );
+      final chassisNumber = toString(json['ChassisNumber'.tr()]);
+      final sequenceNumber = toString(json['SequenceNumber'.tr()]);
+      final makeCode = toString(json['MakeCode'.tr()]);
+      final modelCode = toString(json['ModelCode'.tr()]);
+      final plateNumber = toString(json['PlateNumber'.tr()]);
+      final repairTypeCode = toString(json['RepairTypeCode'.tr()]);
+      final colorCode = toString(json['ColorCode'.tr()]);
+      AppLogger.d('🔍 [VEHICLE_INFO] After _toString conversion:');
+      AppLogger.d('   ChassisNumber: $chassisNumber');
+      AppLogger.d('   SequenceNumber: $sequenceNumber');
+      AppLogger.d('   MakeCode: $makeCode');
+      AppLogger.d('   ModelCode: $modelCode');
+      AppLogger.d('   PlateNumber: $plateNumber');
+      AppLogger.d('   RepairTypeCode: $repairTypeCode');
+      AppLogger.d('   ColorCode: $colorCode');
+      return VehicleInfo(
+        make: toString(json['Make']),
+        model: toString(json['Model']),
+        year: toString(json['Year']),
+        color: toString(json['Color']),
+        bodyType: toString(json['BodyType']),
+        engineNumber: toString(json['EngineNumber']),
+        chassisNumber: chassisNumber,
+        vehicleIdTypeCode: toString(json['VehicleIdTypeCode']),
+        repairTypeCode: repairTypeCode,
+        deductableCode: toString(json['DeductableCode']),
+        colorCode: colorCode,
+        sequenceNumber: sequenceNumber,
+        customNumber: toString(json['CustomNumber']),
+        cylinders: toString(json['Cylinders']),
+        engineSize: toString(json['EngineSize']),
+        expectedAnnualMileage: toString(json['ExpectedAnnualMileage']),
+        vehicleValue: toString(json['VehicleValue']),
+        minVehicleValue: toString(json['MinVehicleValue']),
+        maxVehicleValue: toString(json['MaxVehicleValue']),
+        makeCode: toString(json['MakeCode'.tr()]),
+        makeDesc: toString(json['MakeDesc']),
+        makeDescAr: toString(json['MakeDescAr']),
+        modelCode: toString(json['ModelCode'.tr()]),
+        modelDesc: toString(json['ModelDesc']),
+        modelDescAr: toString(json['ModelDescAr']),
+        vehicleTypeCode: toString(json['VehicleTypeCode']),
+        vehicleTypeDesc: toString(json['VehicleTypeDesc']),
+        vehicleTypeDescAr: toString(json['VehicleTypeDescAr']),
+        colorDesc: toString(json['ColorDesc']),
+        colorDescAr: toString(json['ColorDescAr']),
+        manufactureYear: toString(json['ManufactureYear']),
+        plateTypeCode: toString(json['PlateTypeCode']),
+        plateNumber: toString(json['PlateNumber'.tr()]),
+        firstPlateLetter: toString(json['FirstPlateLetter']),
+        secondPlateLetter: toString(json['SecondPlateLetter']),
+        thirdPlateLetter: toString(json['ThirdPlateLetter']),
+        nightParkingCode: toString(json['NightParkingCode']),
+        registrationCityCode: toString(json['RegistrationCityCode']),
+        registrationExpiryDate: toString(json['RegistrationExpiryDate']),
+        seatsCapacity: toString(json['SeatsCapacity']),
+        transmissionTypeCode: toString(json['TransmissionTypeCode']),
+        usagePurposeCode: toString(json['UsagePurposeCode']),
+        weight: toString(json['weight']),
+      );
+    } catch (e, stackTrace) {
+      AppLogger.d('❌ [VEHICLE_INFO] Error parsing VehicleInfo: $e');
+      AppLogger.d('❌ [VEHICLE_INFO] Stack trace: $stackTrace');
+      rethrow;
+    }
   }
 }
-
 class OwnerInfo {
   final String? name;
   final String? idNo;
   final String? phone;
   final String? email;
   final String? address;
-
   OwnerInfo({this.name, this.idNo, this.phone, this.email, this.address});
-
   factory OwnerInfo.fromJson(Map<String, dynamic> json) {
     return OwnerInfo(
       name: json['Name'],
@@ -306,7 +454,6 @@ class OwnerInfo {
     );
   }
 }
-
 class InsuredInfo {
   final String? proposalNo;
   final bool? isTransferOfOwnership;
@@ -330,7 +477,6 @@ class InsuredInfo {
   final String? ncdReference;
   final int? noOfAccidents;
   final String? accidentsLiability;
-
   InsuredInfo({
     this.proposalNo,
     this.isTransferOfOwnership,
@@ -355,7 +501,6 @@ class InsuredInfo {
     this.noOfAccidents,
     this.accidentsLiability,
   });
-
   factory InsuredInfo.fromJson(Map<String, dynamic> json) {
     return InsuredInfo(
       proposalNo: json['ProposalNo']?.toString(),
@@ -380,19 +525,18 @@ class InsuredInfo {
       mobileNo: json['MobileNo']?.toString(),
       emailId: json['EmailId']?.toString(),
       ncdYears:
-          json['NcdYears'] is int
-              ? json['NcdYears']
-              : int.tryParse(json['NcdYears']?.toString() ?? '0'),
+          json['NcdYears'.tr()] is int
+              ? json['NcdYears'.tr()]
+              : int.tryParse(json['NcdYears'.tr()]?.toString() ?? '0'),
       ncdReference: json['NcdReference']?.toString(),
       noOfAccidents:
-          json['NoOfAccidents'] is int
-              ? json['NoOfAccidents']
-              : int.tryParse(json['NoOfAccidents']?.toString() ?? '0'),
+          json['NoOfAccidents'.tr()] is int
+              ? json['NoOfAccidents'.tr()]
+              : int.tryParse(json['NoOfAccidents'.tr()]?.toString() ?? '0'),
       accidentsLiability: json['AccidentsLiability']?.toString(),
     );
   }
 }
-
 class Address {
   final String? street;
   final String? district;
@@ -402,7 +546,6 @@ class Address {
   final String? additionalNumber;
   final String? unitNumber;
   final String? languageCode;
-
   Address({
     this.street,
     this.district,
@@ -413,21 +556,19 @@ class Address {
     this.unitNumber,
     this.languageCode,
   });
-
   factory Address.fromJson(Map<String, dynamic> json) {
     return Address(
       street: json['Street']?.toString(),
       district: json['District']?.toString(),
       cityCode: json['CityCode']?.toString(),
       postalCode: json['PostalCode']?.toString(),
-      buildingNumber: json['BuildingNumber']?.toString(),
+      buildingNumber: json['BuildingNumber'.tr()]?.toString(),
       additionalNumber: json['AdditionalNumber']?.toString(),
       unitNumber: json['UnitNumber']?.toString(),
       languageCode: json['languageCode']?.toString(),
     );
   }
 }
-
 class DriverInfo {
   final String? driverId;
   final String? name;
@@ -437,7 +578,6 @@ class DriverInfo {
   final String? licenseNumber;
   final String? licenseExpiryDate;
   final String? relationship;
-
   DriverInfo({
     this.driverId,
     this.name,
@@ -448,7 +588,6 @@ class DriverInfo {
     this.licenseExpiryDate,
     this.relationship,
   });
-
   factory DriverInfo.fromJson(Map<String, dynamic> json) {
     return DriverInfo(
       driverId: json['DriverId']?.toString(),
@@ -462,7 +601,6 @@ class DriverInfo {
     );
   }
 }
-
 class DeductableItem {
   final int? agencyCode;
   final String? deductableCode;
@@ -470,7 +608,6 @@ class DeductableItem {
   final String? deductableDescAr;
   final double? sumInsuredFrom;
   final double? sumInsuredTo;
-
   DeductableItem({
     this.agencyCode,
     this.deductableCode,
@@ -479,35 +616,31 @@ class DeductableItem {
     this.sumInsuredFrom,
     this.sumInsuredTo,
   });
-
   factory DeductableItem.fromJson(Map<String, dynamic> json) {
     return DeductableItem(
       agencyCode:
-          json['AgencyCode'] is int
-              ? json['AgencyCode']
-              : int.tryParse(json['AgencyCode']?.toString() ?? '0'),
+          json['AgencyCode'.tr()] is int
+              ? json['AgencyCode'.tr()]
+              : int.tryParse(json['AgencyCode'.tr()]?.toString() ?? '0'),
       deductableCode: json['DeductableCode']?.toString(),
       deductableDescEn: json['DeductableDescEn']?.toString(),
       deductableDescAr: json['DeductableDescAr']?.toString(),
       sumInsuredFrom:
-          json['SumInsuredFrom'] is num
-              ? (json['SumInsuredFrom'] as num).toDouble()
-              : double.tryParse(json['SumInsuredFrom']?.toString() ?? '0'),
+          json['SumInsuredFrom'.tr()] is num
+              ? (json['SumInsuredFrom'.tr()] as num).toDouble()
+              : double.tryParse(json['SumInsuredFrom'.tr()]?.toString() ?? '0'),
       sumInsuredTo:
-          json['SumInsuredTo'] is num
-              ? (json['SumInsuredTo'] as num).toDouble()
-              : double.tryParse(json['SumInsuredTo']?.toString() ?? '0'),
+          json['SumInsuredTo'.tr()] is num
+              ? (json['SumInsuredTo'.tr()] as num).toDouble()
+              : double.tryParse(json['SumInsuredTo'.tr()]?.toString() ?? '0'),
     );
   }
 }
-
 class RepairItem {
   final String? code;
   final String? descEn;
   final String? descAr;
-
   RepairItem({this.code, this.descEn, this.descAr});
-
   factory RepairItem.fromJson(Map<String, dynamic> json) {
     return RepairItem(
       code: json['Code']?.toString(),

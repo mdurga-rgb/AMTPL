@@ -39,5 +39,38 @@ end
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
+    
+    # Fix for leveldb-library and other C++ library build issues
+    target.build_configurations.each do |config|
+      config.build_settings['CLANG_CXX_LANGUAGE_STANDARD'] = 'c++17'
+      config.build_settings['CLANG_CXX_LIBRARY'] = 'libc++'
+      config.build_settings['GCC_C_LANGUAGE_STANDARD'] = 'c11'
+      
+      # Fix for 'cstdint' file not found error
+      config.build_settings['CLANG_ENABLE_MODULES'] = 'YES'
+      config.build_settings['DEFINES_MODULE'] = 'YES'
+      
+      # Fix for double-quoted includes in framework headers
+      if target.name == 'leveldb-library'
+        config.build_settings['CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER'] = 'NO'
+      end
+    end
+  end
+  
+  # Fix typeof issues in pod source files
+  puts "Fixing typeof issues in pod source files..."
+  pod_dir = File.dirname(__FILE__)
+  
+  # Fix SDWebImage file
+  sdwebimage_file = File.join(pod_dir, 'Pods', 'SDWebImage', 'SDWebImage', 'Core', 'SDWebImageDownloaderOperation.m')
+  if File.exist?(sdwebimage_file)
+    text = File.read(sdwebimage_file)
+    original_text = text.dup
+    text.gsub!(/__weak typeof\(self\)/, '__weak __typeof__(self)')
+    text.gsub!(/__block typeof\(self\)/, '__block __typeof__(self)')
+    if text != original_text
+      File.write(sdwebimage_file, text)
+      puts "Fixed: SDWebImageDownloaderOperation.m"
+    end
   end
 end

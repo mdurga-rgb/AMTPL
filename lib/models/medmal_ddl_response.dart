@@ -1,6 +1,20 @@
 import 'motor_ddl_response.dart';
 import 'status_response.dart';
-
+import 'package:easy_localization/easy_localization.dart';
+class YearRangeItem {
+  final String years;
+  YearRangeItem({required this.years});
+  factory YearRangeItem.fromJson(Map<String, dynamic> json) {
+    return YearRangeItem(
+      years: json['Years']?.toString() ?? '',
+    );
+  }
+  Map<String, dynamic> toJson() {
+    return {
+      'Years': years,
+    };
+  }
+}
 class MedmalDdlResponse {
   final List<DropdownItem>? schemeMaster;
   final List<DropdownItem>? genderMaster;
@@ -16,8 +30,13 @@ class MedmalDdlResponse {
   final List<DropdownItem>? periodList;
   final List<DropdownItem>? claimsList;
   final List<DropdownItem>? medmalPrefix;
+  final List<DropdownItem>? hospitalWorkplaceMaster;
+  final List<DropdownItem>? professionCategoryMaster;
+  final List<DropdownItem>? yearsOfExperienceMaster;
+  final List<DropdownItem>? specializationsFromMaster;
+  final List<DropdownItem>? claimsCountMaster;
+  final List<YearRangeItem>? yearsList;
   final StatusResponse? status;
-
   MedmalDdlResponse({
     this.schemeMaster,
     this.genderMaster,
@@ -33,145 +52,149 @@ class MedmalDdlResponse {
     this.periodList,
     this.claimsList,
     this.medmalPrefix,
+    this.hospitalWorkplaceMaster,
+    this.professionCategoryMaster,
+    this.yearsOfExperienceMaster,
+    this.specializationsFromMaster,
+    this.claimsCountMaster,
+    this.yearsList,
     this.status,
   });
-
   factory MedmalDdlResponse.fromJson(Map<String, dynamic> json) {
-    print('🔍 [MEDMAL_RESPONSE] Parsing MedmalDdlResponse from JSON...');
-    print('🔍 [MEDMAL_RESPONSE] Available keys: ${json.keys.toList()}');
-    
-    // Parse each dropdown with debug logging and error handling
     List<DropdownItem>? schemeMaster;
-    if (json['SchemeMaster'] != null) {
+    if (json['SchemeMaster'.tr()] != null) {
       try {
-        print('🔍 [MEDMAL_RESPONSE] Parsing SchemeMaster: ${(json['SchemeMaster'] as List).length} items');
-        schemeMaster = (json['SchemeMaster'] as List).map((item) {
-          print('🔍 [MEDMAL_RESPONSE] SchemeMaster item: $item');
-          return DropdownItem.fromJson(item);
-        }).toList();
+        schemeMaster = (json['SchemeMaster'.tr()] as List)
+            .map((item) => DropdownItem.fromJson(item))
+            .toList();
       } catch (e) {
-        print('❌ [MEDMAL_RESPONSE] Error parsing SchemeMaster: $e');
-        print('❌ [MEDMAL_RESPONSE] SchemeMaster data: ${json['SchemeMaster']}');
         rethrow;
       }
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] SchemeMaster is null');
     }
-    
     List<DropdownItem>? genderMaster;
-    if (json['GenderMaster'] != null) {
-      print('🔍 [MEDMAL_RESPONSE] Parsing GenderMaster: ${(json['GenderMaster'] as List).length} items');
-      genderMaster = (json['GenderMaster'] as List).map((item) => DropdownItem.fromJson(item)).toList();
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] GenderMaster is null');
+    if (json['GenderMaster'.tr()] != null) {
+      genderMaster = (json['GenderMaster'.tr()] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
     }
-    
     List<DropdownItem>? medmalPositionHeld;
-    if (json['MedmalPositionHeld'] != null) {
-      print('🔍 [MEDMAL_RESPONSE] Parsing MedmalPositionHeld: ${(json['MedmalPositionHeld'] as List).length} items');
-      medmalPositionHeld = (json['MedmalPositionHeld'] as List).map((item) => DropdownItem.fromJson(item)).toList();
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] MedmalPositionHeld is null');
+    if (json['MedmalPositionHeld'.tr()] != null) {
+      medmalPositionHeld = (json['MedmalPositionHeld'.tr()] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
     }
-    
     List<DropdownItem>? professionMaster;
-    if (json['ProfessionMaster'] != null) {
-      print('🔍 [MEDMAL_RESPONSE] Parsing ProfessionMaster: ${(json['ProfessionMaster'] as List).length} items');
-      professionMaster = (json['ProfessionMaster'] as List).map((item) => DropdownItem.fromJson(item)).toList();
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] ProfessionMaster is null');
+    if (json['ProfessionMaster'.tr()] != null) {
+      professionMaster = (json['ProfessionMaster'.tr()] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
     }
-    
     List<DropdownItem>? tblCity;
-    if (json['TBLCITY'] != null) {
-      print('🔍 [MEDMAL_RESPONSE] Parsing TBLCITY: ${(json['TBLCITY'] as List).length} items');
-      tblCity = (json['TBLCITY'] as List).map((item) => DropdownItem.fromJson(item)).toList();
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] TBLCITY is null');
+    if (json['TBLCITY'.tr()] != null) {
+      tblCity = (json['TBLCITY'.tr()] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
     }
-    
     List<DropdownItem>? bankMaster;
-    if (json['BankMaster'] != null) {
-      print('🔍 [MEDMAL_RESPONSE] Parsing BankMaster: ${(json['BankMaster'] as List).length} items');
-      bankMaster = (json['BankMaster'] as List).map((item) => DropdownItem.fromJson(item)).toList();
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] BankMaster is null');
+    if (json['BankMaster'.tr()] != null) {
+      bankMaster = (json['BankMaster'.tr()] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
     }
-    
     List<DropdownItem>? indemnityLevelMaster;
-    if (json['IndemnityLevelMaster'] != null) {
-      print('🔍 [MEDMAL_RESPONSE] Parsing IndemnityLevelMaster: ${(json['IndemnityLevelMaster'] as List).length} items');
-      indemnityLevelMaster = (json['IndemnityLevelMaster'] as List).map((item) => DropdownItem.fromJson(item)).toList();
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] IndemnityLevelMaster is null');
+    if (json['IndemnityLevelMaster'.tr()] != null) {
+      indemnityLevelMaster = (json['IndemnityLevelMaster'.tr()] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
     }
-    
     List<DropdownItem>? cchinationalities;
     if (json['cchinationalities'] != null) {
-      print('🔍 [MEDMAL_RESPONSE] Parsing cchinationalities: ${(json['cchinationalities'] as List).length} items');
-      cchinationalities = (json['cchinationalities'] as List).map((item) => DropdownItem.fromJson(item)).toList();
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] cchinationalities is null');
+      cchinationalities = (json['cchinationalities'] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
     }
-    
     List<DropdownItem>? hospitalMasters;
-    if (json['HospitalMasters'] != null) {
-      print('🔍 [MEDMAL_RESPONSE] Parsing HospitalMasters: ${(json['HospitalMasters'] as List).length} items');
-      hospitalMasters = (json['HospitalMasters'] as List).map((item) => DropdownItem.fromJson(item)).toList();
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] HospitalMasters is null');
+    if (json['HospitalMasters'.tr()] != null) {
+      hospitalMasters = (json['HospitalMasters'.tr()] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
     }
-    
     List<DropdownItem>? extendedPeriodsMedmal;
     if (json['ExtendedPeriods_Medmal'] != null) {
-      print('🔍 [MEDMAL_RESPONSE] Parsing ExtendedPeriods_Medmal: ${(json['ExtendedPeriods_Medmal'] as List).length} items');
-      extendedPeriodsMedmal = (json['ExtendedPeriods_Medmal'] as List).map((item) => DropdownItem.fromJson(item)).toList();
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] ExtendedPeriods_Medmal is null');
+      extendedPeriodsMedmal = (json['ExtendedPeriods_Medmal'] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
     }
-    
     List<DropdownItem>? medmalDeductableMaster;
     if (json['Medmal_DeductableMaster'] != null) {
-      print('🔍 [MEDMAL_RESPONSE] Parsing Medmal_DeductableMaster: ${(json['Medmal_DeductableMaster'] as List).length} items');
-      medmalDeductableMaster = (json['Medmal_DeductableMaster'] as List).map((item) => DropdownItem.fromJson(item)).toList();
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] Medmal_DeductableMaster is null');
+      final deductableList = json['Medmal_DeductableMaster'] as List;
+      medmalDeductableMaster = [];
+      for (int i = 0; i < deductableList.length; i++) {
+        final item = deductableList[i];
+        try {
+          medmalDeductableMaster.add(DropdownItem.fromJson(item));
+        } catch (e) {
+        }
+      }
     }
-    
     List<DropdownItem>? periodList;
-    if (json['PeriodList'] != null) {
-      print('🔍 [MEDMAL_RESPONSE] Parsing PeriodList: ${(json['PeriodList'] as List).length} items');
-      periodList = (json['PeriodList'] as List).map((item) => DropdownItem.fromJson(item)).toList();
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] PeriodList is null');
+    if (json['PeriodList'.tr()] != null) {
+      periodList = (json['PeriodList'.tr()] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
     }
-    
     List<DropdownItem>? claimsList;
-    if (json['ClaimsList'] != null) {
-      print('🔍 [MEDMAL_RESPONSE] Parsing ClaimsList: ${(json['ClaimsList'] as List).length} items');
-      claimsList = (json['ClaimsList'] as List).map((item) => DropdownItem.fromJson(item)).toList();
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] ClaimsList is null');
+    if (json['ClaimsList'.tr()] != null) {
+      claimsList = (json['ClaimsList'.tr()] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
     }
-    
     List<DropdownItem>? medmalPrefix;
-    if (json['MedmalPrefix'] != null) {
-      print('🔍 [MEDMAL_RESPONSE] Parsing MedmalPrefix: ${(json['MedmalPrefix'] as List).length} items');
-      medmalPrefix = (json['MedmalPrefix'] as List).map((item) => DropdownItem.fromJson(item)).toList();
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] MedmalPrefix is null');
+    if (json['MedmalPrefix'.tr()] != null) {
+      medmalPrefix = (json['MedmalPrefix'.tr()] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
     }
-    
+    List<DropdownItem>? hospitalWorkplaceMaster;
+    if (json['WorkplaceList'] != null) {
+      hospitalWorkplaceMaster = (json['WorkplaceList'] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
+    }
+    List<DropdownItem>? professionCategoryMaster;
+    if (json['ProfessionClassificationList'] != null) {
+      professionCategoryMaster = (json['ProfessionClassificationList'] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
+    }
+    List<DropdownItem>? yearsOfExperienceMaster;
+    if (json['YearOfExperienceList'] != null) {
+      yearsOfExperienceMaster = (json['YearOfExperienceList'] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
+    }
+    List<DropdownItem>? specializationsFromMaster;
+    if (json['SpecializationsList'] != null) {
+      specializationsFromMaster = (json['SpecializationsList'] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
+    }
+    List<DropdownItem>? claimsCountMaster;
+    if (json['ClaimsList'] != null) {
+      claimsCountMaster = (json['ClaimsList'] as List)
+          .map((item) => DropdownItem.fromJson(item))
+          .toList();
+    }
+    List<YearRangeItem>? yearsList;
+    if (json['YearsList'] != null) {
+      yearsList = (json['YearsList'] as List)
+          .map((item) => YearRangeItem.fromJson(item as Map<String, dynamic>))
+          .toList();
+    }
     StatusResponse? status;
     if (json['St'] != null) {
-      print('🔍 [MEDMAL_RESPONSE] Parsing Status: ${json['St']}');
       status = StatusResponse.fromJson(json['St']);
-    } else {
-      print('🔍 [MEDMAL_RESPONSE] Status is null');
     }
-    
-    print('✅ [MEDMAL_RESPONSE] MedmalDdlResponse parsing completed');
-    
     return MedmalDdlResponse(
       schemeMaster: schemeMaster,
       genderMaster: genderMaster,
@@ -187,30 +210,40 @@ class MedmalDdlResponse {
       periodList: periodList,
       claimsList: claimsList,
       medmalPrefix: medmalPrefix,
+      hospitalWorkplaceMaster: hospitalWorkplaceMaster,
+      professionCategoryMaster: professionCategoryMaster,
+      yearsOfExperienceMaster: yearsOfExperienceMaster,
+      specializationsFromMaster: specializationsFromMaster,
+      claimsCountMaster: claimsCountMaster,
+      yearsList: yearsList,
       status: status,
     );
   }
-
   Map<String, dynamic> toJson() {
     return {
-      'SchemeMaster': schemeMaster?.map((item) => item.toJson()).toList(),
-      'GenderMaster': genderMaster?.map((item) => item.toJson()).toList(),
-      'MedmalPositionHeld': medmalPositionHeld?.map((item) => item.toJson()).toList(),
-      'ProfessionMaster': professionMaster?.map((item) => item.toJson()).toList(),
-      'TBLCITY': tblCity?.map((item) => item.toJson()).toList(),
-      'BankMaster': bankMaster?.map((item) => item.toJson()).toList(),
-      'IndemnityLevelMaster': indemnityLevelMaster?.map((item) => item.toJson()).toList(),
+      'SchemeMaster'.tr(): schemeMaster?.map((item) => item.toJson()).toList(),
+      'GenderMaster'.tr(): genderMaster?.map((item) => item.toJson()).toList(),
+      'MedmalPositionHeld'.tr(): medmalPositionHeld?.map((item) => item.toJson()).toList(),
+      'ProfessionMaster'.tr(): professionMaster?.map((item) => item.toJson()).toList(),
+      'TBLCITY'.tr(): tblCity?.map((item) => item.toJson()).toList(),
+      'BankMaster'.tr(): bankMaster?.map((item) => item.toJson()).toList(),
+      'IndemnityLevelMaster'.tr(): indemnityLevelMaster?.map((item) => item.toJson()).toList(),
       'cchinationalities': cchinationalities?.map((item) => item.toJson()).toList(),
-      'HospitalMasters': hospitalMasters?.map((item) => item.toJson()).toList(),
+      'HospitalMasters'.tr(): hospitalMasters?.map((item) => item.toJson()).toList(),
       'ExtendedPeriods_Medmal': extendedPeriodsMedmal?.map((item) => item.toJson()).toList(),
       'Medmal_DeductableMaster': medmalDeductableMaster?.map((item) => item.toJson()).toList(),
-      'PeriodList': periodList?.map((item) => item.toJson()).toList(),
-      'ClaimsList': claimsList?.map((item) => item.toJson()).toList(),
-      'MedmalPrefix': medmalPrefix?.map((item) => item.toJson()).toList(),
+      'PeriodList'.tr(): periodList?.map((item) => item.toJson()).toList(),
+      'ClaimsList'.tr(): claimsList?.map((item) => item.toJson()).toList(),
+      'MedmalPrefix'.tr(): medmalPrefix?.map((item) => item.toJson()).toList(),
+      'WorkplaceList': hospitalWorkplaceMaster?.map((item) => item.toJson()).toList(),
+      'ProfessionClassificationList': professionCategoryMaster?.map((item) => item.toJson()).toList(),
+      'YearOfExperienceList': yearsOfExperienceMaster?.map((item) => item.toJson()).toList(),
+      'SpecializationsList': specializationsFromMaster?.map((item) => item.toJson()).toList(),
+      'ClaimsList': claimsCountMaster?.map((item) => item.toJson()).toList(),
+      'YearsList': yearsList?.map((item) => item.toJson()).toList(),
       'St': status?.toJson(),
     };
   }
-
   bool get isSuccess => status?.statusCode == 'S';
   String? get errorMessage => status?.statusDesc;
 }

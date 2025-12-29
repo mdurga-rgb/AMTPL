@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-// import 'package:ionicons/ionicons.dart'; // Temporarily disabled due to icon loading issues
-import '../l10n/app_localizations.dart';
 import '../core/providers/language_provider.dart';
 import '../core/providers/auth_provider.dart';
 import '../core/providers/theme_provider.dart';
@@ -12,59 +10,49 @@ import '../core/utils/validators.dart';
 import '../config/app_constants.dart';
 import '../config/theme.dart';
 import 'widgets/language_toggle_button.dart';
-
+import 'package:easy_localization/easy_localization.dart';
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
-
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
-
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _identityController = TextEditingController();
   bool _isLoading = false;
-
   @override
   void dispose() {
     _identityController.dispose();
     super.dispose();
   }
-
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
-
     setState(() => _isLoading = true);
-
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final success = await authProvider.login(_identityController.text.trim());
-
     setState(() => _isLoading = false);
-
     if (success && mounted) {
       context.go('/otp');
     } else {
-      _showErrorDialog(authProvider.error ?? 'Login failed');
+      _showErrorDialog(authProvider.error ?? 'Login failed'.tr());
     }
   }
-
   void _showErrorDialog(String message) {
     showDialog(
       context: context,
       builder:
           (context) => AlertDialog(
-            title: Text(AppLocalizations.of(context)!.error),
+            title: Text('Error'.tr()),
             content: Text(message),
             actions: [
               TextButton(
                 onPressed: () => NavigationHelper.safePop(context),
-                child: Text(AppLocalizations.of(context)!.confirm),
+                child: Text('Confirm'.tr()),
               ),
             ],
           ),
     );
   }
-
   @override
   Widget build(BuildContext context) {
     return Consumer3<LanguageProvider, AuthProvider, ThemeProvider>(
@@ -100,7 +88,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         context,
                       ),
                       children: [
-                        // Header
                         Container(
                           margin: const EdgeInsets.only(bottom: 40),
                           child: Column(
@@ -112,7 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               const SizedBox(height: 16),
                               Text(
-                                AppLocalizations.of(context)!.login,
+                                'Login'.tr(),
                                 style: Theme.of(context).textTheme.headlineLarge
                                     ?.copyWith(color: themeProvider.primaryColor),
                                 textAlign: TextAlign.center,
@@ -120,23 +107,20 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                           ),
                         ),
-
-                        // Identity Number Field
                         TextFormField(
                           controller: _identityController,
                           keyboardType: TextInputType.number,
                           maxLength: AppConstants.maxIdLength,
                           decoration: InputDecoration(
                             labelText:
-                                '${AppLocalizations.of(context)!.identityNumber} *',
+                                '${'Identity Number'.tr()} *',
                             hintText:
-                                AppLocalizations.of(context)!.identityNumberHint,
+                                'Enter your 10-digit identity number'.tr(),
                             prefixIcon: const Icon(Icons.person),
                             counterText: '',
                           ),
                           validator: Validators.validateIdentityNumber,
                           onChanged: (value) {
-                            // Auto-format as user types
                             if (value.length > AppConstants.maxIdLength) {
                               _identityController.text = value.substring(
                                 0,
@@ -151,10 +135,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             }
                           },
                         ),
-
                         const SizedBox(height: 24),
-
-                        // Login Button
                         SizedBox(
                           width: double.infinity,
                           height: 50,
@@ -177,7 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ),
                                     )
                                     : Text(
-                                      AppLocalizations.of(context)!.login,
+                                      'Login'.tr(),
                                       style: const TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600,
@@ -186,28 +167,22 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                           ),
                         ),
-
                         const SizedBox(height: 24),
-
-                        // Register Link
                         TextButton(
                           onPressed: () {
                             context.go('/registration');
                           },
                           child: Text(
-                            AppLocalizations.of(context)!.registerPrompt,
+                            "Don't have an account? Register here".tr(),
                             style: TextStyle(
                               color: themeProvider.primaryColor,
                               fontSize: 16,
                             ),
                           ),
                         ),
-
                         const SizedBox(height: 40),
-
-                        // Footer
                         Text(
-                          'Version ${AppConstants.appVersion}',
+                          '${'Version'.tr()} ${AppConstants.appVersion}',
                           style: Theme.of(context).textTheme.bodySmall,
                           textAlign: TextAlign.center,
                         ),

@@ -1,15 +1,7 @@
-// GENERATED CODE - DO NOT MODIFY BY HAND
-
 part of 'user_model.dart';
-
-// **************************************************************************
-// TypeAdapterGenerator
-// **************************************************************************
-
 class UserModelAdapter extends TypeAdapter<UserModel> {
   @override
   final int typeId = 0;
-
   @override
   UserModel read(BinaryReader reader) {
     final numOfFields = reader.readByte();
@@ -29,7 +21,6 @@ class UserModelAdapter extends TypeAdapter<UserModel> {
       createdAt: fields[9] as DateTime?,
     );
   }
-
   @override
   void write(BinaryWriter writer, UserModel obj) {
     writer
@@ -55,10 +46,8 @@ class UserModelAdapter extends TypeAdapter<UserModel> {
       ..writeByte(9)
       ..write(obj.createdAt);
   }
-
   @override
   int get hashCode => typeId.hashCode;
-
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||

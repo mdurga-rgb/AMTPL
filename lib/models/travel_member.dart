@@ -2,19 +2,18 @@ class TravelMember {
   final String? iqamaNumber;
   final String? idNumber;
   final String? name;
-  final String? dateOfBirth; // Hijri format
-  final String? dateOfBirthG; // Gregorian format
+  final String? dateOfBirth;
+  final String? dateOfBirthG;
   final int? genderCode;
   final int? nationalityCode;
   final String? passportType;
   final String? passportNumber;
   final String? passportExpDate;
   final int? relationCode;
-  final String? childType; // Adult/Child/Senior1/Senior2
+  final String? childType;
   final String? idImageUrl;
   final String? passportImageUrl;
   final bool? winterCover;
-
   TravelMember({
     this.iqamaNumber,
     this.idNumber,
@@ -32,7 +31,6 @@ class TravelMember {
     this.passportImageUrl,
     this.winterCover,
   });
-
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = {};
     if (iqamaNumber != null) data['IqamaNumber'] = iqamaNumber;
@@ -52,7 +50,6 @@ class TravelMember {
     if (winterCover != null) data['WinterCover'] = winterCover;
     return data;
   }
-
   TravelMember copyWith({
     String? iqamaNumber,
     String? idNumber,
@@ -89,5 +86,3 @@ class TravelMember {
     );
   }
 }
-
-

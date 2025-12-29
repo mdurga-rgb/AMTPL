@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-import '../l10n/app_localizations.dart';
 import '../core/providers/language_provider.dart';
 import '../core/providers/theme_provider.dart';
 import '../core/providers/branding_provider.dart';
 import '../config/app_constants.dart';
 import '../config/theme.dart';
-
+import 'package:easy_localization/easy_localization.dart';
 class LanguageSelectionScreen extends StatelessWidget {
   const LanguageSelectionScreen({super.key});
-
   @override
   Widget build(BuildContext context) {
     return Consumer3<LanguageProvider, ThemeProvider, BrandingProvider>(
@@ -25,31 +23,24 @@ class LanguageSelectionScreen extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // App Logo/Title
                     Container(
                       margin: const EdgeInsets.only(bottom: 60),
                       child: _buildAppBranding(context, brandingProvider, themeProvider),
                     ),
-
-                    // Language Selection Title
                     Text(
-                      AppLocalizations.of(context)!.selectLanguage,
+                      'Select Language'.tr(),
                       style: Theme.of(context).textTheme.headlineMedium,
                       textAlign: TextAlign.center,
                     ),
-
                     const SizedBox(height: 40),
-
-                    // Language Selection Buttons
                     Column(
                       children: [
-                        // English Button
                         SizedBox(
                           width: double.infinity,
                           height: 60,
                           child: ElevatedButton(
                             onPressed: () async {
-                              await languageProvider.setEnglish();
+                              await languageProvider.setEnglish(context: context);
                               if (context.mounted) {
                                 context.go('/login');
                               }
@@ -66,7 +57,7 @@ class LanguageSelectionScreen extends StatelessWidget {
                                 const Icon(Icons.language, color: AppColors.background),
                                 const SizedBox(width: 12),
                                 Text(
-                                  AppLocalizations.of(context)!.english,
+                                  'English'.tr(),
                                   style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w600,
@@ -77,16 +68,13 @@ class LanguageSelectionScreen extends StatelessWidget {
                             ),
                           ),
                         ),
-
                         const SizedBox(height: 20),
-
-                        // Arabic Button
                         SizedBox(
                           width: double.infinity,
                           height: 60,
                           child: ElevatedButton(
                             onPressed: () async {
-                              await languageProvider.setArabic();
+                              await languageProvider.setArabic(context: context);
                               if (context.mounted) {
                                 context.go('/login');
                               }
@@ -103,7 +91,7 @@ class LanguageSelectionScreen extends StatelessWidget {
                                 const Icon(Icons.language, color: AppColors.background),
                                 const SizedBox(width: 12),
                                 Text(
-                                  AppLocalizations.of(context)!.arabic,
+                                  'Arabic'.tr(),
                                   style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w600,
@@ -116,12 +104,9 @@ class LanguageSelectionScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 60),
-
-                    // Footer
                     Text(
-                      'Version ${AppConstants.appVersion}',
+                      '${'Version'.tr()} ${AppConstants.appVersion}',
                       style: Theme.of(context).textTheme.bodySmall,
                       textAlign: TextAlign.center,
                     ),
@@ -134,20 +119,16 @@ class LanguageSelectionScreen extends StatelessWidget {
       },
     );
   }
-
   Widget _buildAppBranding(BuildContext context, BrandingProvider brandingProvider, ThemeProvider themeProvider) {
-    // Use the local logo image instead of text or network images
     return Image.asset(
       'assets/2.png',
-      height: 240, // Doubled from 120 to 240
+      height: 240,
       fit: BoxFit.contain,
       errorBuilder: (context, error, stackTrace) {
-        // Fallback to default icon if image fails to load
         return _buildDefaultIcon(themeProvider);
       },
     );
   }
-
   Widget _buildDefaultIcon(ThemeProvider themeProvider) {
     return Column(
       children: [

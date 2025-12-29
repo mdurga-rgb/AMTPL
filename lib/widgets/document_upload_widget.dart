@@ -1,76 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:ionicons/ionicons.dart';
 import '../config/theme.dart';
-import '../l10n/app_localizations.dart';
-
+import 'package:easy_localization/easy_localization.dart';
 class DocumentUploadWidget extends StatefulWidget {
   final Function(String base64Encoded, String fileName)? onFileSelected;
   final String? initialFileName;
-
   const DocumentUploadWidget({
     super.key,
     this.onFileSelected,
     this.initialFileName,
   });
-
   @override
   State<DocumentUploadWidget> createState() => _DocumentUploadWidgetState();
 }
-
 class _DocumentUploadWidgetState extends State<DocumentUploadWidget> {
   String? _selectedFileName;
   bool _isUploading = false;
-
   Future<void> _pickDocument() async {
-    // Note: File picker implementation depends on your package
-    // For now, using a placeholder
-    
     setState(() {
       _isUploading = true;
     });
-
-    // Simulate file picker - in real app use file_picker package
-    // final result = await FilePicker.platform.pickFiles(
-    //   type: FileType.custom,
-    //   allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg'],
-    //   withData: true,
-    // );
-    
     await Future.delayed(const Duration(seconds: 1));
-
     if (mounted) {
       setState(() {
         _isUploading = false;
-        // This is a placeholder
         _selectedFileName = null;
       });
-      
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Document upload functionality coming soon'),
+          content: Text('Document upload functionality coming soon'.tr()),
           backgroundColor: AppColors.warning,
         ),
       );
     }
-
-    // Real implementation would look like:
-    // if (result != null && result.files.single.bytes != null) {
-    //   final file = result.files.single;
-    //   final base64String = base64Encode(file.bytes!);
-    //   widget.onFileSelected?.call(base64String, file.name);
-    //   setState(() {
-    //     _selectedFileName = file.name;
-    //   });
-    // }
   }
-
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          AppLocalizations.of(context)!.uploadDocument,
+          'Upload Document'.tr(),
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
           ),
@@ -122,7 +92,7 @@ class _DocumentUploadWidgetState extends State<DocumentUploadWidget> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _selectedFileName ?? AppLocalizations.of(context)!.chooseFile,
+                          _selectedFileName ?? 'Choose File'.tr(),
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
@@ -130,7 +100,7 @@ class _DocumentUploadWidgetState extends State<DocumentUploadWidget> {
                         if (_selectedFileName != null) ...[
                           const SizedBox(height: 4),
                           Text(
-                            AppLocalizations.of(context)!.documentUploaded,
+                            'Document uploaded successfully'.tr(),
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: AppColors.success,
                             ),
@@ -138,7 +108,7 @@ class _DocumentUploadWidgetState extends State<DocumentUploadWidget> {
                         ] else ...[
                           const SizedBox(height: 4),
                           Text(
-                            AppLocalizations.of(context)!.fileTypes,
+                            'PDF, PNG, JPG (Max 5MB)'.tr(),
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: AppColors.textSecondary,
                             ),
@@ -167,4 +137,3 @@ class _DocumentUploadWidgetState extends State<DocumentUploadWidget> {
     );
   }
 }
-

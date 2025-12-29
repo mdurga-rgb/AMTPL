@@ -1,86 +1,100 @@
 import 'dart:convert';
+import '../utils/app_logger.dart';
 import '../../models/motor_premium_request.dart';
 import '../../models/motor_premium_response.dart';
 import 'api_service.dart';
-
+import 'package:easy_localization/easy_localization.dart';
 class MotorPremiumService {
-  // Cache for recent requests (key: request hash, value: response)
   static final Map<String, _CachedResponse> _responseCache = {};
   static const Duration _cacheValidityDuration = Duration(minutes: 10);
   static const int _maxCacheSize = 5;
-
-  /// Get motor premium with caching and retry logic
   static Future<MotorPremiumResponse> getMotorPremium({
     required MotorPremiumRequest request,
-    bool useCache = false, // Premium calculation usually shouldn't be cached
+    bool useCache = false,
     int maxRetries = 2,
   }) async {
-    // Check cache first (if enabled)
+    AppLogger.d(
+      '🔄 [MOTOR_PREMIUM_SERVICE] getMotorPremium called with useCache=$useCache',
+    );
     if (useCache) {
       final cacheKey = _generateCacheKey(request);
       final cached = _responseCache[cacheKey];
       if (cached != null && cached.isValid) {
+        AppLogger.d('✅ [MOTOR_PREMIUM_SERVICE] Using cached response');
         return cached.response;
+      } else {
+        AppLogger.d(
+          '⚠️ [MOTOR_PREMIUM_SERVICE] Cache miss or expired, making fresh API call',
+        );
       }
+    } else {
+      AppLogger.d(
+        '✅ [MOTOR_PREMIUM_SERVICE] Cache disabled, making fresh API call',
+      );
     }
-
-    // Retry logic
     int attempt = 0;
     Exception? lastException;
-
     while (attempt <= maxRetries) {
       try {
+        AppLogger.d(
+          '🌐 [MOTOR_PREMIUM_SERVICE] Making API call (attempt ${attempt + 1}/${maxRetries + 1})',
+        );
         final apiResponse = await ApiService().getMotorPremium(request);
-
         if (apiResponse.success && apiResponse.data != null) {
+          final parseStartTime = DateTime.now();
           final response = MotorPremiumResponse.fromJson(apiResponse.data!);
-
-          // Cache successful response (if enabled)
-          if (useCache && response.success) {
-            _cacheResponse(request, response);
+          final parseDuration = DateTime.now().difference(parseStartTime);
+          AppLogger.d(
+            '⏱️ [MOTOR_PREMIUM_SERVICE] Parsing completed in ${parseDuration.inMilliseconds}ms',
+          );
+          AppLogger.d('✅ [MOTOR_PREMIUM_SERVICE] API call successful');
+          AppLogger.d(
+            '   - Mandatory Covers: ${response.data?.mandatoryCovers?.length ?? 0}',
+          );
+          AppLogger.d(
+            '   - Additional Covers: ${response.data?.additionalCovers?.length ?? 0}',
+          );
+          if (response.data != null) {
+            AppLogger.d('   - Gross Premium: ${response.data!.grossPremium}');
+            AppLogger.d(
+              '   - Total Including VAT: ${response.data!.totalIncludingVat}',
+            );
           }
-
+          if (useCache && response.success) {
+            AppLogger.d('💾 [MOTOR_PREMIUM_SERVICE] Caching response');
+            _cacheResponse(request, response);
+          } else {
+            AppLogger.d(
+              '🚫 [MOTOR_PREMIUM_SERVICE] Not caching response (useCache=false)',
+            );
+          }
           return response;
         } else {
-          // API returned error response
-          final errorMessage = apiResponse.message ??
+          final errorMessage =
+              apiResponse.message ??
               apiResponse.data?['St']?['StatusDesc'] ??
-              'Failed to calculate premium';
-
-          return MotorPremiumResponse(
-            success: false,
-            error: errorMessage,
-          );
+              'Failed to calculate premium'.tr();
+          return MotorPremiumResponse(success: false, error: errorMessage);
         }
-      } catch (e, stackTrace) {
+      } catch (e) {
         lastException = e is Exception ? e : Exception(e.toString());
-
-        // Only retry on network errors, not on API errors
         if (attempt < maxRetries) {
           attempt++;
-          // Exponential backoff: wait 1s, 2s, 4s...
           await Future.delayed(Duration(seconds: 1 << (attempt - 1)));
           continue;
         }
-
-        // All retries exhausted
         return MotorPremiumResponse(
           success: false,
           error: _getUserFriendlyError(lastException),
         );
       }
     }
-
-    // Should never reach here, but just in case
     return MotorPremiumResponse(
       success: false,
       error: _getUserFriendlyError(lastException),
     );
   }
-
-  /// Generate cache key from request
   static String _generateCacheKey(MotorPremiumRequest request) {
-    // Use key fields that uniquely identify a premium calculation
     final keyData = {
       'regNo': request.regNo,
       'policyEffectiveDate': request.policyEffectiveDate,
@@ -91,71 +105,57 @@ class MotorPremiumService {
     };
     return jsonEncode(keyData);
   }
-
-  /// Cache response
   static void _cacheResponse(
     MotorPremiumRequest request,
     MotorPremiumResponse response,
   ) {
     final cacheKey = _generateCacheKey(request);
-
-    // Limit cache size
     if (_responseCache.length >= _maxCacheSize) {
-      // Remove oldest entry
       final oldestKey = _responseCache.keys.first;
       _responseCache.remove(oldestKey);
     }
-
     _responseCache[cacheKey] = _CachedResponse(
       response: response,
       timestamp: DateTime.now(),
     );
   }
-
-  /// Get user-friendly error message
   static String _getUserFriendlyError(Exception? error) {
     if (error == null) {
-      return 'An unexpected error occurred';
+      return 'An unexpected error occurred'.tr();
     }
-
     final errorString = error.toString().toLowerCase();
-
     if (errorString.contains('timeout') || errorString.contains('timed out')) {
-      return 'Request timed out. Please check your connection and try again.';
+      return 'Request timed out. Please check your connection and try again.'
+          .tr();
     } else if (errorString.contains('network') ||
         errorString.contains('socket') ||
         errorString.contains('connection')) {
-      return 'Network error. Please check your internet connection and try again.';
-    } else if (errorString.contains('401') || errorString.contains('unauthorized')) {
-      return 'Authentication failed. Please log in again.';
-    } else if (errorString.contains('403') || errorString.contains('forbidden')) {
-      return 'Access denied. Please contact support.';
-    } else if (errorString.contains('404') || errorString.contains('not found')) {
-      return 'The requested information was not found.';
+      return 'Network error. Please check your internet connection and try again.'
+          .tr();
+    } else if (errorString.contains('401') ||
+        errorString.contains('unauthorized')) {
+      return 'Authentication failed. Please log in again.'.tr();
+    } else if (errorString.contains('403') ||
+        errorString.contains('forbidden')) {
+      return 'Access denied. Please contact support.'.tr();
+    } else if (errorString.contains('404') ||
+        errorString.contains('not found')) {
+      return 'The requested information was not found.'.tr();
     } else if (errorString.contains('500') ||
         errorString.contains('server error')) {
-      return 'Server error. Please try again later.';
+      return 'Server error. Please try again later.'.tr();
     }
-
-    return 'Failed to calculate premium. Please check your inputs and try again.';
+    return 'Failed to calculate premium. Please check your inputs and try again.'
+        .tr();
   }
-
-  /// Clear response cache
   static void clearCache() {
     _responseCache.clear();
   }
 }
-
-/// Cached response wrapper
 class _CachedResponse {
   final MotorPremiumResponse response;
   final DateTime timestamp;
-
-  _CachedResponse({
-    required this.response,
-    required this.timestamp,
-  });
-
+  _CachedResponse({required this.response, required this.timestamp});
   bool get isValid {
     return DateTime.now().difference(timestamp) <
         MotorPremiumService._cacheValidityDuration;

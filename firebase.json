@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "site": "ggic001",
     "public": "build/web",
     "ignore": [
       "firebase.json",
@@ -13,6 +14,10 @@
       }
     ]
   },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs20"
+  },
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
@@ -24,27 +29,27 @@
     "platforms": {
       "android": {
         "default": {
-          "projectId": "insurance-8ee01",
-          "appId": "1:977362147663:android:58e53496596a6d0086cd3a",
+          "projectId": "ggic001",
+          "appId": "1:983849208375:android:0ed6f6d84210ccd398cdb2",
           "fileOutput": "android/app/google-services.json"
         }
       },
       "ios": {
         "default": {
-          "projectId": "insurance-8ee01",
-          "appId": "1:977362147663:ios:326d7f4979d289be86cd3a",
+          "projectId": "ggic001",
+          "appId": "1:983849208375:ios:9fa1bbf7441518bb98cdb2",
           "fileOutput": "ios/Runner/GoogleService-Info.plist"
         }
       },
       "dart": {
         "lib/firebase_options.dart": {
-          "projectId": "insurance-8ee01",
+          "projectId": "ggic001",
           "configurations": {
-            "android": "1:977362147663:android:58e53496596a6d0086cd3a",
-            "ios": "1:977362147663:ios:326d7f4979d289be86cd3a",
-            "macos": "1:977362147663:ios:326d7f4979d289be86cd3a",
-            "web": "1:977362147663:web:2934cc461e01419986cd3a",
-            "windows": "1:977362147663:web:16cfb8a7bc8437f486cd3a"
+            "android": "1:983849208375:android:0ed6f6d84210ccd398cdb2",
+            "ios": "1:983849208375:ios:9fa1bbf7441518bb98cdb2",
+            "macos": "1:983849208375:ios:84f24c56717b593e98cdb2",
+            "web": "1:983849208375:web:3fb339fd4dac599398cdb2",
+            "windows": "1:983849208375:web:2e1569bb1fd3b9de98cdb2"
           }
         }
       }
@@ -52,14 +57,14 @@
   },
   "mcp": {
     "enabled": true,
-    "projectId": "insurance-8ee01",
-    "projectNumber": "977362147663",
-    "storageBucket": "insurance-8ee01.firebasestorage.app",
-    "apiKey": "AIzaSyCahlFIeHr_X3oNAp0T4ylaDybC9J-fjCE",
-    "authDomain": "insurance-8ee01.firebaseapp.com",
-    "messagingSenderId": "977362147663",
-    "appId": "1:977362147663:android:58e53496596a6d0086cd3a",
-    "measurementId": "G-4V3Z7449N6",
+    "projectId": "ggic001",
+    "projectNumber": "983849208375",
+    "storageBucket": "ggic001.firebasestorage.app",
+    "apiKey": "AIzaSyDON-6KsKna7xAdIwM-ERMQR3dy617UOvE",
+    "authDomain": "ggic001.firebaseapp.com",
+    "messagingSenderId": "983849208375",
+    "appId": "1:983849208375:android:0ed6f6d84210ccd398cdb2",
+    "measurementId": "G-C975SWXTER",
     "services": {
       "authentication": true,
       "firestore": true,
@@ -70,15 +75,15 @@
     },
     "platforms": {
       "android": {
-        "packageName": "com.amtpl",
-        "appId": "1:977362147663:android:58e53496596a6d0086cd3a"
+        "packageName": "com.example.amtpl",
+        "appId": "1:983849208375:android:0ed6f6d84210ccd398cdb2"
       },
       "ios": {
-        "bundleId": "com.amtpl",
-        "appId": "1:977362147663:ios:326d7f4979d289be86cd3a"
+        "bundleId": "com.amptl.myapp",
+        "appId": "1:983849208375:ios:9fa1bbf7441518bb98cdb2"
       },
       "web": {
-        "appId": "1:977362147663:web:2934cc461e01419986cd3a"
+        "appId": "1:983849208375:web:3fb339fd4dac599398cdb2"
       }
     }
   }

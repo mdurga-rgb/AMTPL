@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "838861025348",
+    "project_id": "ggic001",
+    "storage_bucket": "ggic001.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838861025348:android:0a78454c60d40373ac8c11",
+        "android_client_info": {
+          "package_name": "com.example.amtpl"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBHF6sX-t1hL6lN494jEceI18F07jHh4TY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

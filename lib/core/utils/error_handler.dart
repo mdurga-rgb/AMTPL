@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import '../config/theme.dart';
-
-/// Centralized error handling and user feedback
+import 'package:easy_localization/easy_localization.dart';
+import '../../config/theme.dart';
 class ErrorHandler {
-  /// Show error snackbar with consistent styling
   static void showError(
     BuildContext context,
     String message, {
@@ -32,8 +30,6 @@ class ErrorHandler {
       ),
     );
   }
-
-  /// Show success snackbar
   static void showSuccess(
     BuildContext context,
     String message, {
@@ -62,8 +58,6 @@ class ErrorHandler {
       ),
     );
   }
-
-  /// Show warning snackbar
   static void showWarning(
     BuildContext context,
     String message, {
@@ -92,8 +86,6 @@ class ErrorHandler {
       ),
     );
   }
-
-  /// Show info snackbar
   static void showInfo(
     BuildContext context,
     String message, {
@@ -122,14 +114,12 @@ class ErrorHandler {
       ),
     );
   }
-
-  /// Show error dialog with retry option
   static Future<bool> showErrorDialog(
     BuildContext context,
     String title,
     String message, {
-    String retryText = 'Retry',
-    String cancelText = 'Cancel',
+    String? retryText,
+    String? cancelText,
   }) async {
     final result = await showDialog<bool>(
       context: context,
@@ -141,14 +131,14 @@ class ErrorHandler {
           children: [
             const Icon(Icons.error_outline, color: AppColors.error),
             const SizedBox(width: 12),
-            Expanded(child: Text(title)),
+            Expanded(child: Text(title.tr())),
           ],
         ),
-        content: Text(message),
+        content: Text(message.tr()),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(cancelText),
+            child: Text((cancelText ?? 'Cancel').tr()),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -156,16 +146,13 @@ class ErrorHandler {
               backgroundColor: AppColors.primary,
               foregroundColor: AppColors.background,
             ),
-            child: Text(retryText),
+            child: Text((retryText ?? 'Retry').tr()),
           ),
         ],
       ),
     );
-
     return result ?? false;
   }
-
-  /// Show loading dialog
   static void showLoadingDialog(BuildContext context, {String? message}) {
     showDialog(
       context: context,
@@ -182,7 +169,7 @@ class ErrorHandler {
               const CircularProgressIndicator(),
               if (message != null) ...[
                 const SizedBox(height: 16),
-                Text(message),
+                Text(message.tr()),
               ],
             ],
           ),
@@ -190,13 +177,9 @@ class ErrorHandler {
       ),
     );
   }
-
-  /// Hide loading dialog
   static void hideLoadingDialog(BuildContext context) {
     Navigator.of(context, rootNavigator: true).pop();
   }
-
-  /// Handle API error and show appropriate message
   static void handleApiError(
     BuildContext context,
     dynamic error, {
@@ -204,7 +187,6 @@ class ErrorHandler {
     VoidCallback? onRetry,
   }) {
     String message;
-
     if (customMessage != null) {
       message = customMessage;
     } else if (error is String) {
@@ -212,11 +194,10 @@ class ErrorHandler {
     } else if (error is Exception) {
       message = _getUserFriendlyError(error);
     } else {
-      message = 'An unexpected error occurred. Please try again.';
+      message = 'An unexpected error occurred. Please try again.'.tr();
     }
-
     if (onRetry != null) {
-      showErrorDialog(context, 'Error', message).then((retry) {
+      showErrorDialog(context, 'Error', message.tr()).then((retry) {
         if (retry) {
           onRetry();
         }
@@ -225,29 +206,34 @@ class ErrorHandler {
       showError(context, message);
     }
   }
-
-  /// Get user-friendly error message from exception
   static String _getUserFriendlyError(Exception error) {
     final errorString = error.toString().toLowerCase();
-
     if (errorString.contains('timeout') || errorString.contains('timed out')) {
-      return 'Request timed out. Please check your connection and try again.';
+      return 'Request timed out. Please check your connection and try again.'.tr();
     } else if (errorString.contains('network') ||
         errorString.contains('socket') ||
         errorString.contains('connection')) {
-      return 'Network error. Please check your internet connection and try again.';
+      return 'Network error. Please check your internet connection and try again.'.tr();
     } else if (errorString.contains('401') || errorString.contains('unauthorized')) {
-      return 'Authentication failed. Please log in again.';
+      return 'Authentication failed. Please log in again.'.tr();
     } else if (errorString.contains('403') || errorString.contains('forbidden')) {
-      return 'Access denied. Please contact support.';
+      return 'Access denied. Please contact support.'.tr();
     } else if (errorString.contains('404') || errorString.contains('not found')) {
-      return 'The requested information was not found.';
+      return 'The requested information was not found.'.tr();
     } else if (errorString.contains('500') ||
         errorString.contains('server error')) {
-      return 'Server error. Please try again later.';
+      return 'Server error. Please try again later.'.tr();
     }
-
-    return 'An error occurred. Please try again.';
+    return 'An error occurred. Please try again.'.tr();
+  }
+  static String sanitizeErrorMessage(String errorMessage) {
+    String sanitized = errorMessage;
+    sanitized = sanitized.replaceAll(RegExp(r'[A-Z]:\\[^\s]+|/[^\s]+|\\[^\s]+'), '[path]');
+    sanitized = sanitized.replaceAll(RegExp(r'\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b'), '[ip]');
+    sanitized = sanitized.replaceAll(RegExp(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b'), '[email]');
+    sanitized = sanitized.replaceAll(RegExp(r'at\s+[^\n]+|#\d+\s+[^\n]+'), '');
+    sanitized = sanitized.replaceAll(RegExp(r'eyJ[A-Za-z0-9-_=]+\.eyJ[A-Za-z0-9-_=]+\.?[A-Za-z0-9-_.+/=]*'), '[token]');
+    sanitized = sanitized.replaceAll(RegExp(r'api[_-]?key\s*[:=]\s*[A-Za-z0-9_-]+', caseSensitive: false), 'api_key: [redacted]');
+    return sanitized.trim();
   }
 }
-

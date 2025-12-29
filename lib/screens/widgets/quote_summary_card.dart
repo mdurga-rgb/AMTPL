@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../config/theme.dart';
-
+import 'package:easy_localization/easy_localization.dart';
 class QuoteSummaryCard extends StatelessWidget {
   final String? makeDescription;
   final String? modelDescription;
@@ -16,7 +16,6 @@ class QuoteSummaryCard extends StatelessWidget {
   final double? estimatedPremium;
   final VoidCallback? onEdit;
   final bool isLoading;
-
   const QuoteSummaryCard({
     super.key,
     this.makeDescription,
@@ -34,7 +33,6 @@ class QuoteSummaryCard extends StatelessWidget {
     this.onEdit,
     this.isLoading = false,
   });
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -60,7 +58,6 @@ class QuoteSummaryCard extends StatelessWidget {
       ),
     );
   }
-
   Widget _buildHeader(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -88,13 +85,12 @@ class QuoteSummaryCard extends StatelessWidget {
             IconButton(
               onPressed: onEdit,
               icon: Icon(Icons.edit, color: AppColors.primary, size: 20),
-              tooltip: 'Edit Quote',
+              tooltip: 'Edit Quote'.tr(),
             ),
         ],
       ),
     );
   }
-
   Widget _buildLoadingState() {
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -119,7 +115,6 @@ class QuoteSummaryCard extends StatelessWidget {
       ),
     );
   }
-
   Widget _buildContent(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -129,15 +124,15 @@ class QuoteSummaryCard extends StatelessWidget {
           _buildSection(context, 'Vehicle Information', Icons.directions_car, [
             _buildInfoRow('Make', makeDescription),
             _buildInfoRow('Model', modelDescription),
-            _buildInfoRow('Year', year),
+            _buildInfoRow('Year'.tr(), year),
             _buildInfoRow('Body Type', bodyTypeDescription),
-            _buildInfoRow('Usage', usageTypeDescription),
+            _buildInfoRow('Usage'.tr(), usageTypeDescription),
             _buildInfoRow('Plate Number', plateNumber),
             if (chassisNumber != null && chassisNumber!.isNotEmpty)
               _buildInfoRow('Chassis Number', chassisNumber),
           ]),
           const SizedBox(height: 16),
-          _buildSection(context, 'Coverage Details', Icons.security, [
+          _buildSection(context, 'Coverage Details'.tr(), Icons.security, [
             _buildInfoRow('Coverage Type', coverageTypeDescription),
             if (deductible != null)
               _buildInfoRow(
@@ -146,10 +141,13 @@ class QuoteSummaryCard extends StatelessWidget {
               ),
             _buildInfoRow(
               'Additional Coverage',
-              hasAdditionalCoverage ? 'Yes' : 'No',
+              hasAdditionalCoverage ? 'Yes'.tr() : 'No'.tr(),
             ),
             if (hasAdditionalCoverage && additionalCoverageDetails != null)
-              _buildInfoRow('Additional Details', additionalCoverageDetails),
+              _buildInfoRow(
+                'Additional Details'.tr(),
+                additionalCoverageDetails,
+              ),
           ]),
           if (estimatedPremium != null) ...[
             const SizedBox(height: 16),
@@ -159,7 +157,6 @@ class QuoteSummaryCard extends StatelessWidget {
       ),
     );
   }
-
   Widget _buildSection(
     BuildContext context,
     String title,
@@ -187,7 +184,6 @@ class QuoteSummaryCard extends StatelessWidget {
       ],
     );
   }
-
   Widget _buildInfoRow(String label, String? value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -222,7 +218,6 @@ class QuoteSummaryCard extends StatelessWidget {
       ),
     );
   }
-
   Widget _buildPremiumSection(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -262,14 +257,12 @@ class QuoteSummaryCard extends StatelessWidget {
     );
   }
 }
-
 class QuoteSummaryItem extends StatelessWidget {
   final String label;
   final String? value;
   final IconData? icon;
   final Color? valueColor;
   final bool isLoading;
-
   const QuoteSummaryItem({
     super.key,
     required this.label,
@@ -278,7 +271,6 @@ class QuoteSummaryItem extends StatelessWidget {
     this.valueColor,
     this.isLoading = false,
   });
-
   @override
   Widget build(BuildContext context) {
     return Container(

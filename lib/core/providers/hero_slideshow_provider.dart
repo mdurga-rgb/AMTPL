@@ -1,17 +1,17 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../repositories/hero_section_repository.dart';
 import '../../models/hero_slide_model.dart';
-import '../services/admin_repository_service.dart';
-
+import '../utils/app_logger.dart';
 class HeroSlideshowProvider extends ChangeNotifier {
-  // State variables
+  final HeroSectionRepository _repository = HeroSectionRepository();
+  StreamSubscription<List<HeroSlideModel>>? _slidesSubscription;
   List<HeroSlideModel> _activeSlides = [];
   bool _isLoading = false;
   String? _error;
   bool _isAutoPlaying = true;
   int _currentSlideIndex = 0;
   bool _showControls = false;
-
-  // Getters
   List<HeroSlideModel> get activeSlides => _activeSlides;
   bool get isLoading => _isLoading;
   String? get error => _error;
@@ -19,197 +19,127 @@ class HeroSlideshowProvider extends ChangeNotifier {
   int get currentSlideIndex => _currentSlideIndex;
   bool get showControls => _showControls;
   bool get hasSlides => _activeSlides.isNotEmpty;
-
   HeroSlideshowProvider() {
     _initializeSlideshow();
-    // Temporarily disable Firestore listening - using local images only
-    // _startListening();
   }
-
   void _setLoading(bool loading) {
     _isLoading = loading;
     notifyListeners();
   }
-
   void _setError(String? error) {
     _error = error;
     notifyListeners();
   }
-
   void _clearError() {
     _error = null;
     notifyListeners();
   }
-
-  // Initialize slideshow
   Future<void> _initializeSlideshow() async {
     _setLoading(true);
     _clearError();
-
-    // Temporarily use local images only - skip Firestore
-    _activeSlides = _getDefaultSlides();
-    _setLoading(false);
-    
-    /* 
-    // Original Firestore code (disabled temporarily)
     try {
-      _activeSlides = await AdminRepositoryService.getActiveHeroSlides();
-      if (_activeSlides.isEmpty) {
-        _activeSlides = _getDefaultSlides();
-        try {
-          for (var slide in _activeSlides) {
-            await AdminRepositoryService.saveHeroSlide(slide);
-          }
-        } catch (e) {
-          print('Could not save default slides to Firestore: $e');
-        }
-      }
+      final slides = await _repository.getActiveHeroSlides();
+      _activeSlides = slides;
     } catch (e) {
-      _setError('Failed to load hero slides: ${e.toString()}');
-      _activeSlides = _getDefaultSlides();
-    } finally {
-      _setLoading(false);
+      _activeSlides = [];
+      _setError('Failed to load hero slides: $e');
     }
-    */
-  }
-
-  // Get default slides with local images
-  List<HeroSlideModel> _getDefaultSlides() {
-    final now = DateTime.now();
-    return [
-      HeroSlideModel(
-        id: 'default-1',
-        imageUrl: 'assets/heroimages/2.png',
-        title: 'Welcome to AMTPL',
-        subtitle: 'Your trusted insurance partner',
-        isActive: true,
-        displayDuration: 5,
-        order: 0,
-        createdAt: now,
-        lastUpdated: now,
-        updatedBy: 'system',
-      ),
-      HeroSlideModel(
-        id: 'default-2',
-        imageUrl: 'assets/heroimages/3.jpg',
-        title: 'Protect What Matters',
-        subtitle: 'Comprehensive coverage for you and your family',
-        isActive: true,
-        displayDuration: 5,
-        order: 1,
-        createdAt: now,
-        lastUpdated: now,
-        updatedBy: 'system',
-      ),
-    ];
-  }
-
-  // Start listening to real-time updates
-  void _startListening() {
-    AdminRepositoryService.listenToActiveHeroSlides().listen(
+    _setLoading(false);
+    _slidesSubscription = _repository.watchActiveHeroSlides().listen(
       (slides) {
-        _activeSlides = slides;
-        // Reset to first slide if current index is out of bounds
-        if (_currentSlideIndex >= slides.length) {
+        _activeSlides = slides.isNotEmpty ? slides : [];
+        if (_currentSlideIndex >= _activeSlides.length) {
           _currentSlideIndex = 0;
         }
         notifyListeners();
       },
       onError: (error) {
-        _setError('Failed to listen to hero slides: ${error.toString()}');
+        _setError('Failed to receive real-time updates: $error');
       },
     );
   }
-
-  // Navigation methods
   void goToSlide(int index) {
     if (index >= 0 && index < _activeSlides.length) {
       _currentSlideIndex = index;
       notifyListeners();
     }
   }
-
   void nextSlide() {
     if (_activeSlides.isNotEmpty) {
       _currentSlideIndex = (_currentSlideIndex + 1) % _activeSlides.length;
       notifyListeners();
     }
   }
-
   void previousSlide() {
     if (_activeSlides.isNotEmpty) {
       _currentSlideIndex = (_currentSlideIndex - 1 + _activeSlides.length) % _activeSlides.length;
       notifyListeners();
     }
   }
-
-  // Auto-play control
   void toggleAutoPlay() {
     _isAutoPlaying = !_isAutoPlaying;
     notifyListeners();
   }
-
   void pauseAutoPlay() {
     _isAutoPlaying = false;
     notifyListeners();
   }
-
   void resumeAutoPlay() {
     _isAutoPlaying = true;
     notifyListeners();
   }
-
-  // Controls visibility
+  Timer? _controlsTimer;
   void showControlsTemporarily() {
+    _controlsTimer?.cancel();
     _showControls = true;
     notifyListeners();
-    
-    // Hide controls after 3 seconds
-    Future.delayed(const Duration(seconds: 3), () {
+    _controlsTimer = Timer(const Duration(seconds: 3), () {
       if (_showControls) {
         _showControls = false;
         notifyListeners();
       }
     });
   }
-
   void hideControls() {
     _showControls = false;
     notifyListeners();
   }
-
-  // Get current slide
   HeroSlideModel? get currentSlide {
     if (_activeSlides.isEmpty || _currentSlideIndex >= _activeSlides.length) {
       return null;
     }
     return _activeSlides[_currentSlideIndex];
   }
-
-  // Get slide duration for auto-play
   Duration get currentSlideDuration {
     final slide = currentSlide;
     if (slide != null) {
       return Duration(seconds: slide.displayDuration);
     }
-    return const Duration(seconds: 5); // Default duration
+    return const Duration(seconds: 5);
   }
-
-  // Refresh slides
   Future<void> refreshSlides() async {
     _setLoading(true);
     _clearError();
-
-    // Use local images only
-    _activeSlides = _getDefaultSlides();
-    if (_currentSlideIndex >= _activeSlides.length) {
-      _currentSlideIndex = 0;
+    try {
+      final slides = await _repository.getActiveHeroSlides();
+      _activeSlides = slides;
+      if (_currentSlideIndex >= _activeSlides.length) {
+        _currentSlideIndex = 0;
+      }
+    } catch (e) {
+      AppLogger.d('Error refreshing hero slides: $e');
+      _activeSlides = [];
+      _setError('Failed to refresh hero slides: $e');
+      if (_currentSlideIndex >= _activeSlides.length) {
+        _currentSlideIndex = 0;
+      }
     }
     _setLoading(false);
   }
-
   @override
   void dispose() {
+    _controlsTimer?.cancel();
+    _slidesSubscription?.cancel();
     super.dispose();
   }
 }

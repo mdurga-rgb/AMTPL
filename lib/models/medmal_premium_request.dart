@@ -17,7 +17,14 @@ class MedmalPremiumRequest {
   final String? extPeriod;
   final String policyFromDate;
   final String? promoCode;
-
+  final String? hospDesc;
+  final String? profDesc;
+  final String? claimCode;
+  final String specializations;
+  final String yearsofExperience;
+  final String insuredNationality;
+  final String workplace;
+  final List<Map<String, dynamic>>? claimHistory;
   MedmalPremiumRequest({
     required this.proposalNo,
     required this.productCode,
@@ -37,8 +44,15 @@ class MedmalPremiumRequest {
     this.extPeriod,
     required this.policyFromDate,
     this.promoCode,
+    this.hospDesc,
+    this.profDesc,
+    this.claimCode,
+    required this.specializations,
+    required this.yearsofExperience,
+    required this.insuredNationality,
+    required this.workplace,
+    this.claimHistory,
   });
-
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = {
       'ProposalNo': proposalNo,
@@ -51,9 +65,11 @@ class MedmalPremiumRequest {
       'InsuredIdNo': insuredIdNo,
       'DeductableCode': deductableCode,
       'PolicyFromDate': policyFromDate,
+      'Specializations': specializations,
+      'YearsofExperience': yearsofExperience,
+      'Insured_Nationality': insuredNationality,
+      'Workplace': workplace,
     };
-
-    // Add optional fields
     if (prvPolicyNo != null) data['PrvPolicyNo'] = prvPolicyNo;
     if (prvPolicyFromdate != null) data['PrvPolicyFromdate'] = prvPolicyFromdate;
     if (prvPolicyTodate != null) data['PrvPolicyTodate'] = prvPolicyTodate;
@@ -62,9 +78,20 @@ class MedmalPremiumRequest {
     if (addRetroActivedate != null) data['AddRetroActivedate'] = addRetroActivedate;
     if (extPeriod != null && extPeriod!.isNotEmpty) data['ExtPeriod'] = extPeriod;
     if (promoCode != null && promoCode!.isNotEmpty) data['PromoCode'] = promoCode;
-
+    data['HospDesc'] = hospDesc ?? '';
+    data['ProfDesc'] = profDesc ?? '';
+    data['ClaimCode'] = claimCode ?? '';
+    if (claimHistory != null && claimHistory!.isNotEmpty) {
+      data['ClaimHistory'] = claimHistory;
+    } else {
+      data['ClaimHistory'] = [
+        {
+          'Years': '',
+          'ReceivedClaimAmount': '',
+          'OutstandingClaimAmount': '',
+        }
+      ];
+    }
     return data;
   }
 }
-
-

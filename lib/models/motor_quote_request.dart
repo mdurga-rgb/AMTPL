@@ -12,7 +12,6 @@ class MotorQuoteRequest {
   final double? deductible;
   final bool? hasAdditionalCoverage;
   final String? additionalCoverageDetails;
-
   MotorQuoteRequest({
     this.regNo,
     this.insuredIdNo,
@@ -28,7 +27,6 @@ class MotorQuoteRequest {
     this.hasAdditionalCoverage,
     this.additionalCoverageDetails,
   });
-
   Map<String, dynamic> toJson() {
     return {
       'RegNo': regNo,
@@ -46,7 +44,6 @@ class MotorQuoteRequest {
       'AdditionalCoverageDetails': additionalCoverageDetails,
     };
   }
-
   factory MotorQuoteRequest.fromJson(Map<String, dynamic> json) {
     return MotorQuoteRequest(
       regNo: json['RegNo'],
@@ -64,8 +61,6 @@ class MotorQuoteRequest {
       additionalCoverageDetails: json['AdditionalCoverageDetails'],
     );
   }
-
-  // Helper method to validate required fields
   bool get isValid {
     return regNo != null &&
         insuredIdNo != null &&
@@ -77,8 +72,6 @@ class MotorQuoteRequest {
         plateNumber != null &&
         coverageType != null;
   }
-
-  // Helper method to get missing required fields
   List<String> get missingFields {
     List<String> missing = [];
     if (regNo == null) missing.add('RegNo');
@@ -93,10 +86,3 @@ class MotorQuoteRequest {
     return missing;
   }
 }
-
-
-
-
-
-
-

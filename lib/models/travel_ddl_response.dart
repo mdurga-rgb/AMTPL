@@ -1,6 +1,7 @@
 import 'motor_ddl_response.dart';
 import 'status_response.dart';
-
+import 'package:easy_localization/easy_localization.dart';
+import '../core/utils/app_logger.dart';
 class TravelDdlResponse {
   final List<TravelZoneItem>? zoneList;
   final List<TravelPlanTypeItem>? travelPlanTypeList;
@@ -16,8 +17,9 @@ class TravelDdlResponse {
   final List<TravelCountryItem>? countriesList;
   final List<DropdownItem>? marStatusList;
   final List<DropdownItem>? passportTypesList;
+  final List<DropdownItem>? tripTypeList;
+  final List<DropdownItem>? coverageTypeList;
   final StatusResponse? status;
-
   TravelDdlResponse({
     this.zoneList,
     this.travelPlanTypeList,
@@ -33,37 +35,50 @@ class TravelDdlResponse {
     this.countriesList,
     this.marStatusList,
     this.passportTypesList,
+    this.tripTypeList,
+    this.coverageTypeList,
     this.status,
   });
-
   factory TravelDdlResponse.fromJson(Map<String, dynamic> json) {
-    // Helper function to safely parse dropdown list with alternative field names
-    List<DropdownItem>? _parseDropdownList(dynamic list, List<String> alternativeKeys) {
+    String? findKeyCaseInsensitive(Map<String, dynamic> json, String targetKey) {
+      final targetLower = targetKey.toLowerCase();
+      for (var key in json.keys) {
+        if (key.toString().toLowerCase() == targetLower) {
+          return key.toString();
+        }
+      }
+      return null;
+    }
+    List<DropdownItem>? parseDropdownList(
+      dynamic list,
+      List<String> alternativeKeys,
+      String listName,
+    ) {
       if (list != null && list is List) {
         try {
-          return list
+          final parsed = list
               .map((item) {
                 try {
-                  return DropdownItem.fromJson(item as Map<String, dynamic>);
+                  final parsedItem = DropdownItem.fromJson(item as Map<String, dynamic>);
+                  return parsedItem;
                 } catch (e) {
-                  print('⚠️ [TRAVEL_DDL] Error parsing dropdown item: $e');
                   return null;
                 }
               })
               .where((item) => item != null && item.code.isNotEmpty)
               .cast<DropdownItem>()
               .toList();
+          return parsed;
         } catch (e) {
-          print('⚠️ [TRAVEL_DDL] Error parsing dropdown list: $e');
         }
       }
-      
-      // Try alternative field names
-      for (var key in alternativeKeys) {
-        final altList = json[key];
-        if (altList != null && altList is List) {
+      final primaryKeyLower = listName.toLowerCase();
+      final foundPrimaryKey = findKeyCaseInsensitive(json, listName);
+      if (foundPrimaryKey != null) {
+        final foundList = json[foundPrimaryKey];
+        if (foundList != null && foundList is List) {
           try {
-            return altList
+            final parsed = foundList
                 .map((item) {
                   try {
                     return DropdownItem.fromJson(item as Map<String, dynamic>);
@@ -74,15 +89,86 @@ class TravelDdlResponse {
                 .where((item) => item != null && item.code.isNotEmpty)
                 .cast<DropdownItem>()
                 .toList();
+            return parsed;
+          } catch (e) {
+          }
+        }
+      }
+      final searchTerm = listName.replaceAll('List', '').toLowerCase();
+      for (var key in json.keys) {
+        final keyLower = key.toString().toLowerCase();
+        if (keyLower.contains(searchTerm) && keyLower.contains('list')) {
+          final foundList = json[key];
+          if (foundList != null && foundList is List) {
+            try {
+              final parsed = foundList
+                  .map((item) {
+                    try {
+                      return DropdownItem.fromJson(item as Map<String, dynamic>);
+                    } catch (e) {
+                      return null;
+                    }
+                  })
+                  .where((item) => item != null && item.code.isNotEmpty)
+                  .cast<DropdownItem>()
+                  .toList();
+              if (parsed.isNotEmpty) {
+                return parsed;
+              }
+            } catch (e) {
+            }
+          }
+        }
+      }
+      for (var key in alternativeKeys) {
+        final altList = json[key];
+        if (altList != null && altList is List) {
+          try {
+            final parsed = altList
+                .map((item) {
+                  try {
+                    return DropdownItem.fromJson(item as Map<String, dynamic>);
+                  } catch (e) {
+                    return null;
+                  }
+                })
+                .where((item) => item != null && item.code.isNotEmpty)
+                .cast<DropdownItem>()
+                .toList();
+            AppLogger.d('✅ [TRAVEL_DDL] Successfully parsed $listName from alternative key "$key": ${parsed.length} items');
+            return parsed;
           } catch (e) {
             continue;
           }
         }
+        final foundAltKey = findKeyCaseInsensitive(json, key);
+        if (foundAltKey != null && foundAltKey != key) {
+          final altListCaseInsensitive = json[foundAltKey];
+          if (altListCaseInsensitive != null && altListCaseInsensitive is List) {
+            AppLogger.d('🔍 [TRAVEL_DDL] Trying alternative key "$foundAltKey" (case-insensitive match for "$key") for $listName: Found ${altListCaseInsensitive.length} items');
+            try {
+              final parsed = altListCaseInsensitive
+                  .map((item) {
+                    try {
+                      return DropdownItem.fromJson(item as Map<String, dynamic>);
+                    } catch (e) {
+                      return null;
+                    }
+                  })
+                  .where((item) => item != null && item.code.isNotEmpty)
+                  .cast<DropdownItem>()
+                  .toList();
+              AppLogger.d('✅ [TRAVEL_DDL] Successfully parsed $listName from case-insensitive alternative key "$foundAltKey": ${parsed.length} items');
+              return parsed;
+            } catch (e) {
+              continue;
+            }
+          }
+        }
       }
-      
+      AppLogger.d('❌ [TRAVEL_DDL] Failed to parse $listName from any source');
       return null;
     }
-
     return TravelDdlResponse(
       zoneList: TravelDdlResponse._tryParseList<TravelZoneItem>(
         json['ZoneList'],
@@ -96,71 +182,81 @@ class TravelDdlResponse {
         json['DestinationList'],
         (item) => TravelDestinationItem.fromJson(item as Map<String, dynamic>),
       ),
-      genderList: _parseDropdownList(
-        json['GenderList'],
-        ['GenderMaster', 'Gender'],
-      ),
-      insuredTypeList: _parseDropdownList(
-        json['InsuredTypeList'],
-        ['InsuredType', 'InsuredTypeMaster'],
-      ),
-      cityList: _parseDropdownList(
-        json['CityList'],
-        ['City', 'TBLCITY', 'CityMaster'],
-      ),
-      occupationList: _parseDropdownList(
-        json['OccupationList'],
-        ['Occupation', 'OccupationMaster'],
-      ),
-      nationalityList: _parseDropdownList(
-        json['NationalityList'],
-        ['Nationality', 'NationalityMaster', 'cchinationalities'],
-      ),
-      bankList: _parseDropdownList(
-        json['BankList'],
-        ['Bank', 'BankMaster'],
-      ),
-      relationList: _parseDropdownList(
-        json['RelationList'],
-        ['Relation', 'RelationMaster', 'relationList'],
-      ),
-      higherPositionsList: _parseDropdownList(
-        json['HigherPositionsList'],
-        ['HigherPosition', 'HigherPositionMaster'],
-      ),
+      genderList: parseDropdownList(json['GenderList'.tr()], [
+        'GenderMaster',
+        'Gender',
+      ], 'GenderList'),
+      insuredTypeList: parseDropdownList(json['InsuredTypeList'.tr()], [
+        'InsuredType',
+        'InsuredTypeMaster',
+      ], 'InsuredTypeList'),
+      cityList: parseDropdownList(json['CityList'.tr()], [
+        'City',
+        'TBLCITY',
+        'CityMaster',
+      ], 'CityList'),
+      occupationList: parseDropdownList(json['OccupationList'.tr()], [
+        'Occupation',
+        'OccupationMaster',
+      ], 'OccupationList'),
+      nationalityList: parseDropdownList(json['NationalityList'.tr()], [
+        'Nationality',
+        'NationalityMaster',
+        'cchinationalities',
+      ], 'NationalityList'),
+      bankList: parseDropdownList(json['BankList'], ['Bank', 'BankMaster'], 'BankList'),
+      relationList: parseDropdownList(json['RelationList'.tr()], [
+        'Relation',
+        'RelationMaster',
+        'relationList',
+      ], 'RelationList'),
+      higherPositionsList: parseDropdownList(json['HigherPositionsList'.tr()], [
+        'HigherPosition',
+        'HigherPositionMaster',
+      ], 'HigherPositionsList'),
       countriesList: TravelDdlResponse._tryParseList<TravelCountryItem>(
-        json['CountriesList'],
+        json['CountriesList'] ?? json['countriesList'] ?? json['CountryList'] ?? json['countryList'],
         (item) => TravelCountryItem.fromJson(item as Map<String, dynamic>),
       ),
-      marStatusList: _parseDropdownList(
-        json['MarStatusList'],
-        ['MarStatus', 'MaritalStatus', 'MaritalStatusMaster'],
-      ),
-      passportTypesList: _parseDropdownList(
-        json['PassportTypesList'],
-        ['PassportType', 'PassportTypes', 'PassportTypeMaster'],
-      ),
-      status: json['St'] != null
-          ? StatusResponse.fromJson(json['St'] as Map<String, dynamic>)
-          : null,
+      marStatusList: parseDropdownList(json['MarStatusList'.tr()], [
+        'MarStatus',
+        'MaritalStatus',
+        'MaritalStatusMaster',
+      ], 'MarStatusList'),
+      passportTypesList: parseDropdownList(json['PassportTypesList'.tr()], [
+        'PassportType',
+        'PassportTypes',
+        'PassportTypeMaster',
+      ], 'PassportTypesList'),
+      tripTypeList: parseDropdownList(json['TripTypeList'], [
+        'TripType',
+        'TripTypeMaster',
+        'tripTypeList',
+      ], 'TripTypeList'),
+      coverageTypeList: parseDropdownList(json['CoverageTypeList'], [
+        'CoverageType',
+        'CoverageTypeMaster',
+        'coverageTypeList',
+      ], 'CoverageTypeList'),
+      status:
+          json['St'] != null
+              ? StatusResponse.fromJson(json['St'] as Map<String, dynamic>)
+              : null,
     );
   }
-
-  // Helper method to safely parse generic lists
   static List<T>? _tryParseList<T>(
     dynamic jsonList,
     T Function(dynamic) parser,
   ) {
     if (jsonList == null) return null;
     if (jsonList is! List) return null;
-    
     try {
       return jsonList
           .map((item) {
             try {
               return parser(item);
             } catch (e) {
-              print('⚠️ [TRAVEL_DDL] Error parsing list item: $e');
+              AppLogger.d('⚠️ [TRAVEL_DDL] Error parsing list item: $e');
               return null;
             }
           })
@@ -168,76 +264,64 @@ class TravelDdlResponse {
           .cast<T>()
           .toList();
     } catch (e) {
-      print('⚠️ [TRAVEL_DDL] Error parsing list: $e');
+      AppLogger.d('⚠️ [TRAVEL_DDL] Error parsing list: $e');
       return null;
     }
   }
-
   Map<String, dynamic> toJson() {
     return {
       'ZoneList': zoneList?.map((item) => item.toJson()).toList(),
-      'TravelPlanTypeList': travelPlanTypeList?.map((item) => item.toJson()).toList(),
+      'TravelPlanTypeList':
+          travelPlanTypeList?.map((item) => item.toJson()).toList(),
       'DestinationList': destinationList?.map((item) => item.toJson()).toList(),
-      'GenderList': genderList?.map((item) => item.toJson()).toList(),
-      'InsuredTypeList': insuredTypeList?.map((item) => item.toJson()).toList(),
-      'CityList': cityList?.map((item) => item.toJson()).toList(),
-      'OccupationList': occupationList?.map((item) => item.toJson()).toList(),
-      'NationalityList': nationalityList?.map((item) => item.toJson()).toList(),
+      'GenderList'.tr(): genderList?.map((item) => item.toJson()).toList(),
+      'InsuredTypeList'.tr(): insuredTypeList?.map((item) => item.toJson()).toList(),
+      'CityList'.tr(): cityList?.map((item) => item.toJson()).toList(),
+      'OccupationList'.tr(): occupationList?.map((item) => item.toJson()).toList(),
+      'NationalityList'.tr(): nationalityList?.map((item) => item.toJson()).toList(),
       'BankList': bankList?.map((item) => item.toJson()).toList(),
-      'RelationList': relationList?.map((item) => item.toJson()).toList(),
-      'HigherPositionsList': higherPositionsList?.map((item) => item.toJson()).toList(),
+      'RelationList'.tr(): relationList?.map((item) => item.toJson()).toList(),
+      'HigherPositionsList'.tr():
+          higherPositionsList?.map((item) => item.toJson()).toList(),
       'CountriesList': countriesList?.map((item) => item.toJson()).toList(),
-      'MarStatusList': marStatusList?.map((item) => item.toJson()).toList(),
-      'PassportTypesList': passportTypesList?.map((item) => item.toJson()).toList(),
+      'MarStatusList'.tr(): marStatusList?.map((item) => item.toJson()).toList(),
+      'PassportTypesList'.tr():
+          passportTypesList?.map((item) => item.toJson()).toList(),
+      'TripTypeList': tripTypeList?.map((item) => item.toJson()).toList(),
+      'CoverageTypeList': coverageTypeList?.map((item) => item.toJson()).toList(),
       'St': status?.toJson(),
     };
   }
-
   bool get isSuccess => status?.statusCode == 'S';
   String? get errorMessage => status?.statusDesc;
 }
-
 class TravelZoneItem {
   final String code;
   final String? descEn;
   final String? descAr;
-
-  TravelZoneItem({
-    required this.code,
-    this.descEn,
-    this.descAr,
-  });
-
+  TravelZoneItem({required this.code, this.descEn, this.descAr});
   factory TravelZoneItem.fromJson(Map<String, dynamic> json) {
     return TravelZoneItem(
-      code: json['Code']?.toString() ?? '',
-      descEn: json['DescEn']?.toString(),
-      descAr: json['DescAr']?.toString(),
+      code: json['Code'.tr()]?.toString() ?? '',
+      descEn: json['DescEn'.tr()]?.toString(),
+      descAr: json['DescAr'.tr()]?.toString(),
     );
   }
-
   Map<String, dynamic> toJson() {
-    return {
-      'Code': code,
-      'DescEn': descEn,
-      'DescAr': descAr,
-    };
+    return {'Code'.tr(): code, 'DescEn'.tr(): descEn, 'DescAr'.tr(): descAr};
   }
 }
-
 class TravelPlanTypeItem {
   final String planCode;
   final String? planDescEn;
   final String? planDescAr;
   final String? zoneCode;
-
   TravelPlanTypeItem({
     required this.planCode,
     this.planDescEn,
     this.planDescAr,
     this.zoneCode,
   });
-
   factory TravelPlanTypeItem.fromJson(Map<String, dynamic> json) {
     return TravelPlanTypeItem(
       planCode: json['PlanCode']?.toString() ?? '',
@@ -246,7 +330,6 @@ class TravelPlanTypeItem {
       zoneCode: json['ZoneCode']?.toString(),
     );
   }
-
   Map<String, dynamic> toJson() {
     return {
       'PlanCode': planCode,
@@ -256,20 +339,17 @@ class TravelPlanTypeItem {
     };
   }
 }
-
 class TravelDestinationItem {
   final String destinationId;
   final String? destinationNameEn;
   final String? destinationNameAr;
   final String? destinationStatus;
-
   TravelDestinationItem({
     required this.destinationId,
     this.destinationNameEn,
     this.destinationNameAr,
     this.destinationStatus,
   });
-
   factory TravelDestinationItem.fromJson(Map<String, dynamic> json) {
     return TravelDestinationItem(
       destinationId: json['DestinationID']?.toString() ?? '',
@@ -278,7 +358,6 @@ class TravelDestinationItem {
       destinationStatus: json['DestinationStatus']?.toString(),
     );
   }
-
   Map<String, dynamic> toJson() {
     return {
       'DestinationID': destinationId,
@@ -288,20 +367,17 @@ class TravelDestinationItem {
     };
   }
 }
-
 class TravelCountryItem {
   final String countryCode;
   final String? countryNameEn;
   final String? countryNameAr;
   final String? imageCode;
-
   TravelCountryItem({
     required this.countryCode,
     this.countryNameEn,
     this.countryNameAr,
     this.imageCode,
   });
-
   factory TravelCountryItem.fromJson(Map<String, dynamic> json) {
     return TravelCountryItem(
       countryCode: json['CountryCode']?.toString() ?? '',
@@ -310,7 +386,6 @@ class TravelCountryItem {
       imageCode: json['ImageCode']?.toString(),
     );
   }
-
   Map<String, dynamic> toJson() {
     return {
       'CountryCode': countryCode,
@@ -320,4 +395,3 @@ class TravelCountryItem {
     };
   }
 }
-

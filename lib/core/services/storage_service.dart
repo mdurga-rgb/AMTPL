@@ -1,88 +1,79 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../config/app_constants.dart';
-
+import 'secure_storage_service.dart';
 class StorageService {
   static SharedPreferences? _prefs;
-
   static Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
   }
-
   static SharedPreferences get prefs {
     if (_prefs == null) {
       throw Exception('StorageService not initialized. Call init() first.');
     }
     return _prefs!;
   }
-
-  // Token management
   static Future<void> saveToken(String token) async {
-    await prefs.setString(AppConstants.tokenKey, token);
+    await SecureStorageService.saveToken(token);
   }
-
-  static String? getToken() {
-    return prefs.getString(AppConstants.tokenKey);
+  static Future<String?> getToken() async {
+    return await SecureStorageService.getToken();
   }
-
   static Future<void> removeToken() async {
-    await prefs.remove(AppConstants.tokenKey);
+    await SecureStorageService.removeToken();
   }
-
-  // Language management
   static Future<void> saveLanguage(String languageCode) async {
     await prefs.setString(AppConstants.languageKey, languageCode);
   }
-
   static String getLanguage() {
     return prefs.getString(AppConstants.languageKey) ?? AppConstants.englishCode;
   }
-
-  // User ID management
   static Future<void> saveUserId(String userId) async {
-    await prefs.setString(AppConstants.userIdKey, userId);
+    await SecureStorageService.saveUserId(userId);
   }
-
-  static String? getUserId() {
-    return prefs.getString(AppConstants.userIdKey);
+  static Future<String?> getUserId() async {
+    return await SecureStorageService.getUserId();
   }
-
   static Future<void> removeUserId() async {
-    await prefs.remove(AppConstants.userIdKey);
+    await SecureStorageService.removeUserId();
   }
-
-  // Device ID management
   static Future<void> saveDeviceId(String deviceId) async {
-    await prefs.setString(AppConstants.deviceIdKey, deviceId);
+    await SecureStorageService.saveDeviceId(deviceId);
   }
-
-  static String? getDeviceId() {
-    return prefs.getString(AppConstants.deviceIdKey);
+  static Future<String?> getDeviceId() async {
+    return await SecureStorageService.getDeviceId();
   }
-
-  // Clear all data
   static Future<void> clearAll() async {
+    await SecureStorageService.clearAll();
     await prefs.clear();
   }
-
-  // Check if user is logged in
-  static bool isLoggedIn() {
-    return getToken() != null && getUserId() != null;
+  static Future<bool> isLoggedIn() async {
+    final token = await getToken();
+    final userId = await getUserId();
+    return token != null && userId != null;
   }
-
-  // DOB management
+  @Deprecated('Use isLoggedIn() async version instead')
+  static bool isLoggedInSync() {
+    return false;
+  }
   static Future<void> saveDobGregorian(String dob) async {
     await prefs.setString(AppConstants.dobKey, dob);
   }
-
   static String? getDobGregorian() {
     return prefs.getString(AppConstants.dobKey);
   }
-
   static Future<void> saveDobHijri(String dobHijri) async {
     await prefs.setString(AppConstants.dobHijriKey, dobHijri);
   }
-
   static String? getDobHijri() {
     return prefs.getString(AppConstants.dobHijriKey);
+  }
+  static Future<void> saveIntendedDestination(String destination) async {
+    await prefs.setString(AppConstants.intendedDestinationKey, destination);
+  }
+  static String? getIntendedDestination() {
+    return prefs.getString(AppConstants.intendedDestinationKey);
+  }
+  static Future<void> clearIntendedDestination() async {
+    await prefs.remove(AppConstants.intendedDestinationKey);
   }
 }

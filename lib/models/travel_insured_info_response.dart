@@ -1,5 +1,4 @@
 import 'status_response.dart';
-
 class TravelInsuredInfoResponse {
   final String? regNo;
   final int? countryFrom;
@@ -13,7 +12,6 @@ class TravelInsuredInfoResponse {
   final TravelAddress? address;
   final List<TravelDependentInfo>? dependents;
   final StatusResponse? status;
-
   TravelInsuredInfoResponse({
     this.regNo,
     this.countryFrom,
@@ -28,7 +26,6 @@ class TravelInsuredInfoResponse {
     this.dependents,
     this.status,
   });
-
   factory TravelInsuredInfoResponse.fromJson(Map<String, dynamic> json) {
     return TravelInsuredInfoResponse(
       regNo: json['RegNo']?.toString(),
@@ -53,7 +50,6 @@ class TravelInsuredInfoResponse {
       status: json['St'] != null ? StatusResponse.fromJson(json['St'] as Map<String, dynamic>) : null,
     );
   }
-
   Map<String, dynamic> toJson() {
     return {
       'RegNo': regNo,
@@ -70,11 +66,9 @@ class TravelInsuredInfoResponse {
       'St': status?.toJson(),
     };
   }
-
   bool get isSuccess => status?.statusCode == 'S';
   String? get errorMessage => status?.statusDesc;
 }
-
 class TravelInsuredInfo {
   final int? proposalNo;
   final String? insuredIdNo;
@@ -91,7 +85,6 @@ class TravelInsuredInfo {
   final int? nationalityCode;
   final String? mobileNo;
   final String? emailId;
-
   TravelInsuredInfo({
     this.proposalNo,
     this.insuredIdNo,
@@ -109,7 +102,6 @@ class TravelInsuredInfo {
     this.mobileNo,
     this.emailId,
   });
-
   factory TravelInsuredInfo.fromJson(Map<String, dynamic> json) {
     return TravelInsuredInfo(
       proposalNo: json['ProposalNo'] as int?,
@@ -129,7 +121,6 @@ class TravelInsuredInfo {
       emailId: json['EmailId']?.toString(),
     );
   }
-
   Map<String, dynamic> toJson() {
     return {
       'ProposalNo': proposalNo,
@@ -150,7 +141,6 @@ class TravelInsuredInfo {
     };
   }
 }
-
 class TravelAddress {
   final String? street;
   final String? district;
@@ -160,7 +150,6 @@ class TravelAddress {
   final int? additionalNumber;
   final String? unitNumber;
   final String? languageCode;
-
   TravelAddress({
     this.street,
     this.district,
@@ -171,7 +160,6 @@ class TravelAddress {
     this.unitNumber,
     this.languageCode,
   });
-
   factory TravelAddress.fromJson(Map<String, dynamic> json) {
     return TravelAddress(
       street: json['Street']?.toString(),
@@ -184,7 +172,6 @@ class TravelAddress {
       languageCode: json['languageCode']?.toString(),
     );
   }
-
   Map<String, dynamic> toJson() {
     return {
       'Street': street,
@@ -198,7 +185,6 @@ class TravelAddress {
     };
   }
 }
-
 class TravelDependentInfo {
   final int? dependentId;
   final String? dependentNameEn;
@@ -210,7 +196,6 @@ class TravelDependentInfo {
   final String? dependentPassportNo;
   final String? dependentPassportExpDateG;
   final int? dependentRelationCode;
-
   TravelDependentInfo({
     this.dependentId,
     this.dependentNameEn,
@@ -223,7 +208,6 @@ class TravelDependentInfo {
     this.dependentPassportExpDateG,
     this.dependentRelationCode,
   });
-
   factory TravelDependentInfo.fromJson(Map<String, dynamic> json) {
     return TravelDependentInfo(
       dependentId: json['DependentId'] as int?,
@@ -238,7 +222,6 @@ class TravelDependentInfo {
       dependentRelationCode: json['DependentRelationCode'] as int?,
     );
   }
-
   Map<String, dynamic> toJson() {
     return {
       'DependentId': dependentId,
@@ -254,5 +237,3 @@ class TravelDependentInfo {
     };
   }
 }
-
-

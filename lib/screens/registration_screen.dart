@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-import '../l10n/app_localizations.dart';
-// import 'package:hijri_picker/hijri_picker.dart';
 import '../core/providers/language_provider.dart';
 import '../core/providers/auth_provider.dart';
 import '../core/providers/theme_provider.dart';
@@ -14,25 +12,22 @@ import '../config/app_constants.dart';
 import '../config/theme.dart';
 import 'widgets/hijri_date_picker.dart';
 import 'widgets/language_toggle_button.dart';
-
+import 'package:easy_localization/easy_localization.dart';
+import '../core/utils/app_logger.dart';
 class RegistrationScreen extends StatefulWidget {
   const RegistrationScreen({super.key});
-
   @override
   State<RegistrationScreen> createState() => _RegistrationScreenState();
 }
-
 class _RegistrationScreenState extends State<RegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
   final _identityController = TextEditingController();
   final _emailController = TextEditingController();
   final _mobileController = TextEditingController();
   final _dobController = TextEditingController();
-
   String? _selectedHijriDate;
   bool _isLoading = false;
   String? _idType;
-
   @override
   void dispose() {
     _identityController.dispose();
@@ -41,7 +36,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     _dobController.dispose();
     super.dispose();
   }
-
   void _onIdentityChanged(String value) {
     if (value.isNotEmpty) {
       setState(() {
@@ -55,21 +49,19 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       });
     }
   }
-
   Future<void> _selectDate() async {
     if (_idType == AppConstants.idType1) {
-      // Hijri calendar for ID type 1 - show Hijri date picker dialog
       showDialog(
         context: context,
         builder:
             (context) => AlertDialog(
-              title: Text(AppLocalizations.of(context)!.selectDobHijri),
+              title: Text('Select date of birth in Hijri calendar'.tr()),
               content: SizedBox(
                 width: 300,
                 child: HijriDatePicker(
                   initialValue: _selectedHijriDate,
-                  label: AppLocalizations.of(context)!.dateOfBirthHijri,
-                  hint: AppLocalizations.of(context)!.selectDobHijri,
+                  label: 'Date of Birth (Hijri)'.tr(),
+                  hint: 'Select date of birth in Hijri calendar'.tr(),
                   onChanged: (value) {
                     setState(() {
                       _selectedHijriDate = value;
@@ -80,28 +72,27 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(AppLocalizations.of(context)!.cancel),
+                  child: Text('Cancel'.tr()),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(AppLocalizations.of(context)!.confirm),
+                  child: Text('Confirm'.tr()),
                 ),
               ],
             ),
       );
     } else {
-      // Hijri calendar for ID types 2 and 3
       showDialog(
         context: context,
         builder:
             (context) => AlertDialog(
-              title: Text(AppLocalizations.of(context)!.selectDobHijri),
+              title: Text('Select date of birth in Hijri calendar'.tr()),
               content: SizedBox(
                 width: 300,
                 child: HijriDatePicker(
                   initialValue: _selectedHijriDate,
-                  label: AppLocalizations.of(context)!.dateOfBirthHijri,
-                  hint: AppLocalizations.of(context)!.selectDobHijri,
+                  label: 'Date of Birth (Hijri)'.tr(),
+                  hint: 'Select date of birth in Hijri calendar'.tr(),
                   onChanged: (value) {
                     setState(() {
                       _selectedHijriDate = value;
@@ -112,74 +103,89 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(AppLocalizations.of(context)!.cancel),
+                  child: Text('Cancel'.tr()),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(AppLocalizations.of(context)!.confirm),
+                  child: Text('Confirm'.tr()),
                 ),
               ],
             ),
       );
     }
   }
-
   String? _getDateDisplayText() {
     if (_selectedHijriDate != null) {
       return _selectedHijriDate;
     }
     return null;
   }
-
+  String? _convertDobHijriToDDMMYYYY(String dobInput) {
+    try {
+      if (dobInput.contains('/')) {
+        final parts = dobInput.split('/');
+        if (parts.length == 3) {
+          final day = parts[0].padLeft(2, '0');
+          final month = parts[1].padLeft(2, '0');
+          final year = parts[2];
+          return '$day-$month-$year';
+        }
+      }
+      if (dobInput.contains('-')) {
+        final parts = dobInput.split('-');
+        if (parts.length == 3) {
+          final day = parts[0].padLeft(2, '0');
+          final month = parts[1].padLeft(2, '0');
+          final year = parts[2];
+          return '$day-$month-$year';
+        }
+      }
+    } catch (e) {
+      AppLogger.d('⚠️ [REGISTRATION_SCREEN] Error converting DOB format: $e');
+    }
+    return dobInput;
+  }
   Future<void> _handleRegistration() async {
-    print('🔍 [REGISTRATION_SCREEN] Starting registration process...');
-
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] Starting registration process...');
     if (!_formKey.currentState!.validate()) {
-      print('🔍 [REGISTRATION_SCREEN] Form validation failed');
+      AppLogger.d('🔍 [REGISTRATION_SCREEN] Form validation failed');
       return;
     }
-    print('🔍 [REGISTRATION_SCREEN] Form validation passed');
-
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] Form validation passed');
     setState(() => _isLoading = true);
-    print('🔍 [REGISTRATION_SCREEN] Set loading to true');
-
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] Set loading to true');
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final languageProvider = Provider.of<LanguageProvider>(
       context,
       listen: false,
     );
-    print('🔍 [REGISTRATION_SCREEN] Got providers');
-
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] Got providers');
     String? dobHijri;
     String? dobGregorian;
-
-    print('🔍 [REGISTRATION_SCREEN] ID type: $_idType');
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] ID type: $_idType');
     final isHijri = Validators.shouldUseHijriCalendar(_identityController.text);
     final dobInput = _dobController.text.trim();
     if (dobInput.isNotEmpty) {
       if (isHijri) {
-        dobHijri = dobInput; // Hijri format-only (dd/mm/yyyy)
-        print('🔍 [REGISTRATION_SCREEN] Using Hijri date (text): $dobHijri');
+        dobHijri = _convertDobHijriToDDMMYYYY(dobInput);
+        AppLogger.d('🔍 [REGISTRATION_SCREEN] Using Hijri date (converted to DD-MM-YYYY): $dobHijri');
       } else {
-        dobGregorian = dobInput; // Gregorian dd/mm/yyyy
-        print('🔍 [REGISTRATION_SCREEN] Using Gregorian date (text): $dobGregorian');
+        dobGregorian = dobInput;
+        AppLogger.d('🔍 [REGISTRATION_SCREEN] Using Gregorian date (text): $dobGregorian');
       }
     }
-
     final identityNo = _identityController.text.trim();
     final email = _emailController.text.trim();
     final mobileNo = _mobileController.text.trim();
     final language = languageProvider.currentLanguage;
-
-    print('🔍 [REGISTRATION_SCREEN] Registration data:');
-    print('🔍 [REGISTRATION_SCREEN] - IdentityNo: $identityNo');
-    print('🔍 [REGISTRATION_SCREEN] - Email: $email');
-    print('🔍 [REGISTRATION_SCREEN] - MobileNo: $mobileNo');
-    print('🔍 [REGISTRATION_SCREEN] - DOBHijri: $dobHijri');
-    print('🔍 [REGISTRATION_SCREEN] - DOBGregorian: $dobGregorian');
-    print('🔍 [REGISTRATION_SCREEN] - Language: $language');
-
-    print('🔍 [REGISTRATION_SCREEN] Calling authProvider.register...');
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] Registration data:');
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] - IdentityNo: $identityNo');
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] - Email: $email');
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] - MobileNo: $mobileNo');
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] - DOBHijri: $dobHijri');
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] - DOBGregorian: $dobGregorian');
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] - Language: $language');
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] Calling authProvider.register...');
     final success = await authProvider.register(
       identityNo: identityNo,
       email: email,
@@ -188,44 +194,81 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       dobHijri: dobHijri,
       language: language,
     );
-    print('🔍 [REGISTRATION_SCREEN] Registration result: $success');
-
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] Registration result: $success');
     setState(() => _isLoading = false);
-    print('🔍 [REGISTRATION_SCREEN] Set loading to false');
-
+    AppLogger.d('🔍 [REGISTRATION_SCREEN] Set loading to false');
     if (success && mounted) {
-      print(
-        '🔍 [REGISTRATION_SCREEN] Registration successful, navigating to OTP screen',
+      AppLogger.d(
+        '🔍 [REGISTRATION_SCREEN] Registration successful, showing success dialog',
       );
-      context.go('/otp');
+      _showSuccessDialog();
     } else {
-      print(
+      AppLogger.d(
         '🔍 [REGISTRATION_SCREEN] Registration failed, showing error dialog',
       );
-      print(
+      AppLogger.d(
         '🔍 [REGISTRATION_SCREEN] AuthProvider error: ${authProvider.error}',
       );
       _showErrorDialog(authProvider.error ?? 'Registration failed');
     }
   }
-
+  void _showSuccessDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              Icons.check_circle,
+              color: Colors.green,
+              size: 28,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Success'.tr(),
+                style: const TextStyle(fontSize: 20),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Registration successful! Please login to continue.'.tr(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              NavigationHelper.safePop(context);
+              if (mounted) {
+                context.go('/login');
+              }
+            },
+            child: Text(
+              'Confirm'.tr(),
+              style: const TextStyle(fontSize: 16),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
   void _showErrorDialog(String message) {
     showDialog(
       context: context,
       builder:
           (context) => AlertDialog(
-            title: Text(AppLocalizations.of(context)!.error),
+            title: Text('Error'.tr()),
             content: Text(message),
             actions: [
               TextButton(
                 onPressed: () => NavigationHelper.safePop(context),
-                child: Text(AppLocalizations.of(context)!.confirm),
+                child: Text('Confirm'.tr()),
               ),
             ],
           ),
     );
   }
-
   @override
   Widget build(BuildContext context) {
     return Consumer3<LanguageProvider, AuthProvider, ThemeProvider>(
@@ -248,7 +291,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 onPressed: () => NavigationHelper.safePop(context, fallbackRoute: '/login'),
               ),
               actions: const [LanguageToggleButton()],
-              title: Text(AppLocalizations.of(context)!.register),
+              title: Text('Register'.tr()),
             ),
             body: SafeArea(
               child: SingleChildScrollView(
@@ -261,26 +304,22 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       context,
                     ),
                     children: [
-                      // Identity Number Field
                       TextFormField(
                         controller: _identityController,
                         keyboardType: TextInputType.number,
                         maxLength: AppConstants.maxIdLength,
                         decoration: InputDecoration(
                           labelText:
-                              '${AppLocalizations.of(context)!.identityNumber} *',
+                              '${'Identity Number'.tr()} *',
                           hintText:
-                              AppLocalizations.of(context)!.identityNumberHint,
+                              'Enter your 10-digit identity number'.tr(),
                           prefixIcon: const Icon(Icons.person),
                           counterText: '',
                         ),
                         validator: Validators.validateIdentityNumber,
                         onChanged: _onIdentityChanged,
                       ),
-
                       const SizedBox(height: 16),
-
-                      // Date of Birth Field (conditional)
                       if (_idType != null &&
                           Validators.isDateOfBirthRequired(
                             _identityController.text,
@@ -300,50 +339,44 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 inputFormatters: [DateInputFormatter()],
                                 decoration: InputDecoration(
                                   labelText: isHijri
-                                      ? '${AppLocalizations.of(context)!.dateOfBirthHijri} *'
-                                      : '${AppLocalizations.of(context)!.dateOfBirth} *',
-                                  hintText: 'dd/mm/yyyy',
+                                      ? '${'Date of Birth (Hijri)'.tr()} *'
+                                      : '${'Date of Birth'.tr()} *',
+                                  hintText: 'dd/mm/yyyy'.tr(),
                                   prefixIcon:
                                       const Icon(Icons.calendar_today_outlined),
                                 ),
                                 validator: (value) => Validators
-                                    .validateDdMmYyyy(value, isHijri: isHijri),
+                                    .validateRegistrationDob(value, _identityController.text),
                               );
                             }),
                             const SizedBox(height: 16),
                           ],
                         ),
-
-                      // Email Field
                       TextFormField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
                         decoration: InputDecoration(
-                          labelText: '${AppLocalizations.of(context)!.email} *',
-                          hintText: AppLocalizations.of(context)!.emailHint,
+                          labelText: '${'Email'.tr()} *',
+                          hintText: 'Enter your email address'.tr(),
                           prefixIcon: const Icon(Icons.email),
                         ),
                         validator: Validators.validateEmail,
                       ),
-
                       const SizedBox(height: 16),
-
-                      // Mobile Number Field
                       TextFormField(
                         controller: _mobileController,
                         keyboardType: TextInputType.number,
                         maxLength: AppConstants.mobileNumberLength,
                         decoration: InputDecoration(
-                          labelText: '${AppLocalizations.of(context)!.mobileNumber} *',
+                          labelText: '${'Mobile Number'.tr()} *',
                           hintText:
-                              AppLocalizations.of(context)!.mobileNumberHint,
+                              '5XXXXXXXX'.tr(),
                           prefixIcon: const Icon(Icons.phone),
                           prefixText: '${AppConstants.saudiCountryCode} ',
                           counterText: '',
                         ),
                         validator: Validators.validateMobileNumber,
                         onChanged: (value) {
-                          // Auto-format as user types
                           if (value.length > AppConstants.mobileNumberLength) {
                             _mobileController.text = value.substring(
                               0,
@@ -358,10 +391,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           }
                         },
                       ),
-
                       const SizedBox(height: 32),
-
-                      // Submit Button
                       SizedBox(
                         width: double.infinity,
                         height: 50,
@@ -384,7 +414,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                     ),
                                   )
                                   : Text(
-                                    AppLocalizations.of(context)!.submit,
+                                    'Submit'.tr(),
                                     style: const TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w600,
@@ -393,14 +423,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                   ),
                         ),
                       ),
-
                       const SizedBox(height: 24),
-
-                      // Login Link
                       TextButton(
                         onPressed: () => context.go('/login'),
                         child: Text(
-                          AppLocalizations.of(context)!.loginPrompt,
+                          'Already have an account? Login here'.tr(),
                           style: TextStyle(
                             color: themeProvider.primaryColor,
                             fontSize: 16,

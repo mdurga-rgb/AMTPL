@@ -1,0 +1,66 @@
+{
+  "St": {
+    "StatusCode": "S",
+    "StatusDesc": "Success",
+    "StatusDescAr": "نجح"
+  },
+  "MandatoryCoversInfo": [
+    {
+      "CoverCode": "MANDATORY_001",
+      "CoverName": "Medical Emergency Coverage",
+      "Name": "Medical Emergency Coverage",
+      "CoverDescription": "Comprehensive medical emergency coverage during travel including hospitalization, emergency medical evacuation, and repatriation",
+      "Description": "Comprehensive medical emergency coverage during travel including hospitalization, emergency medical evacuation, and repatriation",
+      "Price": 500.00,
+      "Vat_Amount": 75.00
+    },
+    {
+      "CoverCode": "MANDATORY_002",
+      "CoverName": "Accidental Death & Dismemberment",
+      "Name": "Accidental Death & Dismemberment",
+      "CoverDescription": "Coverage for accidental death and permanent total disability",
+      "Description": "Coverage for accidental death and permanent total disability",
+      "Price": 200.00,
+      "Vat_Amount": 30.00
+    }
+  ],
+  "AdditionalCoversInfo": [
+    {
+      "CoverCode": "ADD_001",
+      "CoverName": "Trip Cancellation",
+      "Name": "Trip Cancellation",
+      "CoverDescription": "Coverage for trip cancellation costs due to unforeseen circumstances",
+      "Description": "Coverage for trip cancellation costs due to unforeseen circumstances",
+      "Price": 300.00,
+      "Vat_Amount": 45.00
+    },
+    {
+      "CoverCode": "ADD_002",
+      "CoverName": "Baggage Loss/Damage",
+      "Name": "Baggage Loss/Damage",
+      "CoverDescription": "Coverage for lost, stolen, or damaged baggage and personal belongings",
+      "Description": "Coverage for lost, stolen, or damaged baggage and personal belongings",
+      "Price": 150.00,
+      "Vat_Amount": 22.50
+    },
+    {
+      "CoverCode": "ADD_003",
+      "CoverName": "Trip Delay",
+      "Name": "Trip Delay",
+      "CoverDescription": "Coverage for additional expenses due to trip delays",
+      "Description": "Coverage for additional expenses due to trip delays",
+      "Price": 100.00,
+      "Vat_Amount": 15.00
+    },
+    {
+      "CoverCode": "ADD_004",
+      "CoverName": "Personal Liability",
+      "Name": "Personal Liability",
+      "CoverDescription": "Coverage for personal liability claims during travel",
+      "Description": "Coverage for personal liability claims during travel",
+      "Price": 250.00,
+      "Vat_Amount": 37.50
+    }
+  ]
+}
+

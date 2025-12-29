@@ -11,7 +11,6 @@ class RiskDetailsRequest {
   final VehicleDetails? vehicleDetails;
   final DriverInformation? driverInformation;
   final List<AdditionalDriver>? additionalDrivers;
-
   RiskDetailsRequest({
     this.sumInsuredAmount,
     this.policyEffectiveDate,
@@ -26,7 +25,6 @@ class RiskDetailsRequest {
     this.driverInformation,
     this.additionalDrivers,
   });
-
   Map<String, dynamic> toJson() {
     return {
       'SumInsuredAmount': sumInsuredAmount,
@@ -43,7 +41,6 @@ class RiskDetailsRequest {
       'AdditionalDrivers': additionalDrivers?.map((driver) => driver.toJson()).toList(),
     };
   }
-
   factory RiskDetailsRequest.fromJson(Map<String, dynamic> json) {
     return RiskDetailsRequest(
       sumInsuredAmount: json['SumInsuredAmount'],
@@ -55,13 +52,13 @@ class RiskDetailsRequest {
       educationLevel: json['EducationLevel'],
       profession: json['Profession'],
       maritalStatus: json['MaritalStatus'],
-      vehicleDetails: json['VehicleDetails'] != null 
-          ? VehicleDetails.fromJson(json['VehicleDetails']) 
+      vehicleDetails: json['VehicleDetails'] != null
+          ? VehicleDetails.fromJson(json['VehicleDetails'])
           : null,
-      driverInformation: json['DriverInformation'] != null 
-          ? DriverInformation.fromJson(json['DriverInformation']) 
+      driverInformation: json['DriverInformation'] != null
+          ? DriverInformation.fromJson(json['DriverInformation'])
           : null,
-      additionalDrivers: json['AdditionalDrivers'] != null 
+      additionalDrivers: json['AdditionalDrivers'] != null
           ? (json['AdditionalDrivers'] as List)
               .map((driver) => AdditionalDriver.fromJson(driver))
               .toList()
@@ -69,7 +66,6 @@ class RiskDetailsRequest {
     );
   }
 }
-
 class VehicleDetails {
   final String? make;
   final String? model;
@@ -79,7 +75,6 @@ class VehicleDetails {
   final String? sequenceNumber;
   final String? chassisNumber;
   final String? modelYear;
-
   VehicleDetails({
     this.make,
     this.model,
@@ -90,7 +85,6 @@ class VehicleDetails {
     this.chassisNumber,
     this.modelYear,
   });
-
   Map<String, dynamic> toJson() {
     return {
       'Make': make,
@@ -103,7 +97,6 @@ class VehicleDetails {
       'ModelYear': modelYear,
     };
   }
-
   factory VehicleDetails.fromJson(Map<String, dynamic> json) {
     return VehicleDetails(
       make: json['Make'],
@@ -117,20 +110,17 @@ class VehicleDetails {
     );
   }
 }
-
 class DriverInformation {
   final String? dateOfBirth;
   final String? driverName;
   final String? licenseExpiryDate;
   final String? relation;
-
   DriverInformation({
     this.dateOfBirth,
     this.driverName,
     this.licenseExpiryDate,
     this.relation,
   });
-
   Map<String, dynamic> toJson() {
     return {
       'DateOfBirth': dateOfBirth,
@@ -139,7 +129,6 @@ class DriverInformation {
       'Relation': relation,
     };
   }
-
   factory DriverInformation.fromJson(Map<String, dynamic> json) {
     return DriverInformation(
       dateOfBirth: json['DateOfBirth'],
@@ -149,7 +138,6 @@ class DriverInformation {
     );
   }
 }
-
 class AdditionalDriver {
   final String? driverId;
   final String? dateOfBirth;
@@ -158,7 +146,11 @@ class AdditionalDriver {
   final bool? isMainDriver;
   final String? licenseExpiryDate;
   final String? relationWithInsured;
-
+  final String? driverAge;
+  final String? driverMaritalStatus;
+  final String? genderCode;
+  final String? nationalityCode;
+  final String? idCityCode;
   AdditionalDriver({
     this.driverId,
     this.dateOfBirth,
@@ -167,8 +159,12 @@ class AdditionalDriver {
     this.isMainDriver,
     this.licenseExpiryDate,
     this.relationWithInsured,
+    this.driverAge,
+    this.driverMaritalStatus,
+    this.genderCode,
+    this.nationalityCode,
+    this.idCityCode,
   });
-
   Map<String, dynamic> toJson() {
     return {
       'DriverId': driverId,
@@ -178,9 +174,13 @@ class AdditionalDriver {
       'IsMainDriver': isMainDriver,
       'LicenseExpiryDate': licenseExpiryDate,
       'RelationWithInsured': relationWithInsured,
+      'DriverAge': driverAge,
+      'DriverMaritalStatus': driverMaritalStatus,
+      'GenderCode': genderCode,
+      'NationalityCode': nationalityCode,
+      'IDCityCode': idCityCode,
     };
   }
-
   factory AdditionalDriver.fromJson(Map<String, dynamic> json) {
     return AdditionalDriver(
       driverId: json['DriverId'],
@@ -190,13 +190,11 @@ class AdditionalDriver {
       isMainDriver: json['IsMainDriver'],
       licenseExpiryDate: json['LicenseExpiryDate'],
       relationWithInsured: json['RelationWithInsured'],
+      driverAge: json['DriverAge']?.toString(),
+      driverMaritalStatus: json['DriverMaritalStatus']?.toString(),
+      genderCode: json['GenderCode']?.toString(),
+      nationalityCode: json['NationalityCode']?.toString(),
+      idCityCode: json['IDCityCode']?.toString(),
     );
   }
 }
-
-
-
-
-
-
-

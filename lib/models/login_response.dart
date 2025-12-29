@@ -1,12 +1,10 @@
 import 'status_response.dart';
-
 class LoginResponse {
   final String? regNo;
   final String? mobileNo;
   final String? emailId;
   final String? lng;
   final StatusResponse st;
-
   LoginResponse({
     this.regNo,
     this.mobileNo,
@@ -14,7 +12,6 @@ class LoginResponse {
     this.lng,
     required this.st,
   });
-
   factory LoginResponse.fromJson(Map<String, dynamic> json) {
     return LoginResponse(
       regNo: json['RegNo']?.toString(),

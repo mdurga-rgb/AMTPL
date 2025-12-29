@@ -1,0 +1,14 @@
+{
+  "provider": "apple_pay",
+  "data": {
+    "merchantIdentifier": "merchant.amtpl.app",
+    "displayName": "AMTPL",
+    "merchantCapabilities": ["3DS", "debit", "credit"],
+    "supportedNetworks": ["visa", "masterCard", "amex", "mada"],
+    "countryCode": "SA",
+    "currencyCode": "SAR",
+    "requiredBillingContactFields": [],
+    "requiredShippingContactFields": []
+  }
+}
+

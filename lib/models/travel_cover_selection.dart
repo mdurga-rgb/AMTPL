@@ -2,15 +2,13 @@ class TravelCoverSelection {
   final String coverCode;
   final String coverName;
   final bool isSelected;
-  final List<String> selectedMemberIds; // List of member IQAMA numbers or IDs
-
+  final List<String> selectedMemberIds;
   TravelCoverSelection({
     required this.coverCode,
     required this.coverName,
     this.isSelected = false,
     List<String>? selectedMemberIds,
   }) : selectedMemberIds = selectedMemberIds ?? [];
-
   TravelCoverSelection copyWith({
     String? coverCode,
     String? coverName,
@@ -24,7 +22,6 @@ class TravelCoverSelection {
       selectedMemberIds: selectedMemberIds ?? this.selectedMemberIds,
     );
   }
-
   Map<String, dynamic> toJson() {
     return {
       'CoverCode': coverCode,
@@ -34,5 +31,3 @@ class TravelCoverSelection {
     };
   }
 }
-
-

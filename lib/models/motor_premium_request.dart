@@ -1,5 +1,5 @@
 import 'dart:convert';
-
+import 'package:easy_localization/easy_localization.dart';
 class MotorPremiumRequest {
   final String? regNo;
   final String? promoCode;
@@ -8,8 +8,7 @@ class MotorPremiumRequest {
   final AddressRequest? address;
   final VehicleInfoRequest? vehicleInfo;
   final List<DriverInfoRequest>? driverInfo;
-  final StatusRequest? st;
-
+  final List<Map<String, dynamic>>? additionalCoversInfo;
   MotorPremiumRequest({
     this.regNo,
     this.promoCode,
@@ -18,25 +17,27 @@ class MotorPremiumRequest {
     this.address,
     this.vehicleInfo,
     this.driverInfo,
-    this.st,
+    this.additionalCoversInfo,
   });
-
   Map<String, dynamic> toJson() {
-    return {
+    final Map<String, dynamic> json = {
       'RegNo': regNo,
       'PromoCode': promoCode,
       'PolicyEffectiveDate': policyEffectiveDate,
       'InsuredInfo': insuredInfo?.toJson(),
       'Address': address?.toJson(),
       'VehicleInfo': vehicleInfo?.toJson(),
-      'DriverInfo': driverInfo?.map((e) => e.toJson()).toList(),
-      'St': st?.toJson(),
+      'DriverInfo': driverInfo?.map((e) => e.toJson()).toList() ?? [],
     };
+    if (additionalCoversInfo != null && additionalCoversInfo!.isNotEmpty) {
+      json['AdditionalCoversInfo'.tr()] = additionalCoversInfo;
+    } else {
+      json['AdditionalCoversInfo'.tr()] = [];
+    }
+    return json;
   }
-
   String toJsonString() => jsonEncode(toJson());
 }
-
 class InsuredInfoRequest {
   final int? proposalNo;
   final bool? isTransferOfOwnership;
@@ -61,7 +62,6 @@ class InsuredInfoRequest {
   final int? noOfAccidents;
   final int? accidentsLiability;
   final AccidentDetailsRequest? accidentDetails;
-
   InsuredInfoRequest({
     this.proposalNo,
     this.isTransferOfOwnership,
@@ -87,7 +87,6 @@ class InsuredInfoRequest {
     this.accidentsLiability,
     this.accidentDetails,
   });
-
   Map<String, dynamic> toJson() {
     return {
       'ProposalNo': proposalNo,
@@ -116,7 +115,6 @@ class InsuredInfoRequest {
     };
   }
 }
-
 class AccidentDetailsRequest {
   final String? accidentDate;
   final String? carModel;
@@ -130,7 +128,6 @@ class AccidentDetailsRequest {
   final int? estimatedAmount;
   final int? liability;
   final String? sequenceNumber;
-
   AccidentDetailsRequest({
     this.accidentDate,
     this.carModel,
@@ -145,7 +142,6 @@ class AccidentDetailsRequest {
     this.liability,
     this.sequenceNumber,
   });
-
   factory AccidentDetailsRequest.fromMap(Map<String, dynamic> map) {
     return AccidentDetailsRequest(
       accidentDate: map['accidentDate']?.toString(),
@@ -162,7 +158,6 @@ class AccidentDetailsRequest {
       sequenceNumber: map['sequenceNumber']?.toString(),
     );
   }
-
   Map<String, dynamic> toJson() {
     return {
       'accidentDate': accidentDate,
@@ -180,7 +175,6 @@ class AccidentDetailsRequest {
     };
   }
 }
-
 class AddressRequest {
   final String? street;
   final String? district;
@@ -190,7 +184,6 @@ class AddressRequest {
   final int? additionalNumber;
   final int? unitNumber;
   final String? languageCode;
-
   AddressRequest({
     this.street,
     this.district,
@@ -201,7 +194,6 @@ class AddressRequest {
     this.unitNumber,
     this.languageCode,
   });
-
   Map<String, dynamic> toJson() {
     return {
       'Street': street,
@@ -215,7 +207,6 @@ class AddressRequest {
     };
   }
 }
-
 class VehicleInfoRequest {
   final int? vehicleIdTypeCode;
   final int? repairTypeCode;
@@ -259,7 +250,6 @@ class VehicleInfoRequest {
   final int? transmissionTypeCode;
   final int? usagePurposeCode;
   final int? weight;
-
   VehicleInfoRequest({
     this.vehicleIdTypeCode,
     this.repairTypeCode,
@@ -304,7 +294,6 @@ class VehicleInfoRequest {
     this.usagePurposeCode,
     this.weight,
   });
-
   Map<String, dynamic> toJson() {
     return {
       'VehicleIdTypeCode': vehicleIdTypeCode,
@@ -352,7 +341,6 @@ class VehicleInfoRequest {
     };
   }
 }
-
 class DriverInfoRequest {
   final bool? isPolicyHolder;
   final bool? isMaindriver;
@@ -379,7 +367,6 @@ class DriverInfoRequest {
   final String? cityCode;
   final String? homeAddress;
   final String? officeAddress;
-
   DriverInfoRequest({
     this.isPolicyHolder,
     this.isMaindriver,
@@ -407,7 +394,6 @@ class DriverInfoRequest {
     this.homeAddress,
     this.officeAddress,
   });
-
   Map<String, dynamic> toJson() {
     return {
       'IsPolicyHolder': isPolicyHolder,
@@ -438,14 +424,11 @@ class DriverInfoRequest {
     };
   }
 }
-
 class StatusRequest {
   final String? statusCode;
   final String? statusDesc;
   final String? statusDescAr;
-
   StatusRequest({this.statusCode, this.statusDesc, this.statusDescAr});
-
   Map<String, dynamic> toJson() {
     return {
       'StatusCode': statusCode,

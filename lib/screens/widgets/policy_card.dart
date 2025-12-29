@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 import 'package:ionicons/ionicons.dart';
 import '../../models/policy_model.dart';
-import '../../l10n/app_localizations.dart';
 import '../../core/providers/theme_provider.dart';
+import '../../core/providers/motor_insurance_provider.dart';
 import '../../core/utils/rtl_helper.dart';
 import '../../config/theme.dart';
-
+import 'package:easy_localization/easy_localization.dart';
 class PolicyCard extends StatelessWidget {
   final Policy policy;
   final VoidCallback? onTap;
-
   const PolicyCard({super.key, required this.policy, this.onTap});
-
   @override
   Widget build(BuildContext context) {
     return Consumer<ThemeProvider>(
@@ -41,51 +40,56 @@ class PolicyCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: RtlHelper.getCrossAxisAlignment(context),
                   children: [
-                    // Header with product type badge and status
                     Row(
                       children: [
-                        // Product type badge
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _getProductTypeColor(
-                              themeProvider,
-                            ).withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
                               color: _getProductTypeColor(
                                 themeProvider,
-                              ).withOpacity(0.3),
+                              ).withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: _getProductTypeColor(
+                                  themeProvider,
+                                ).withOpacity(0.3),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _getProductTypeIcon(),
+                                  size: 14,
+                                  color: _getProductTypeColor(themeProvider),
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    _getProductTypeLabel(),
+                                    style: TextStyle(
+                                      color: _getProductTypeColor(
+                                        themeProvider,
+                                      ),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                _getProductTypeIcon(),
-                                size: 16,
-                                color: _getProductTypeColor(themeProvider),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                _getProductTypeLabel(),
-                                style: TextStyle(
-                                  color: _getProductTypeColor(themeProvider),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
                         ),
-                        const Spacer(),
-                        // Status badge
+                        const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
+                            horizontal: 8,
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
@@ -102,14 +106,13 @@ class PolicyCard extends StatelessWidget {
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 12),
-
-                    // Policy number and type
                     Row(
                       children: [
                         Expanded(
@@ -119,7 +122,7 @@ class PolicyCard extends StatelessWidget {
                             ),
                             children: [
                               Text(
-                                AppLocalizations.of(context)!.policyNumber,
+                                'Policy Number'.tr(),
                                 style: Theme.of(
                                   context,
                                 ).textTheme.bodySmall?.copyWith(
@@ -146,7 +149,7 @@ class PolicyCard extends StatelessWidget {
                             ),
                             children: [
                               Text(
-                                AppLocalizations.of(context)!.policyType,
+                                'Policy Type'.tr(),
                                 style: Theme.of(
                                   context,
                                 ).textTheme.bodySmall?.copyWith(
@@ -168,10 +171,7 @@ class PolicyCard extends StatelessWidget {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 12),
-
-                    // Vehicle details (for motor policies)
                     if (policy.productType == 'Motor' &&
                         policy.vehicleInfo.isNotEmpty) ...[
                       Container(
@@ -205,7 +205,7 @@ class PolicyCard extends StatelessWidget {
                                   if (policy.plateNumber.isNotEmpty) ...[
                                     const SizedBox(height: 2),
                                     Text(
-                                      '${AppLocalizations.of(context)!.plateNumber}: ${policy.plateNumber}',
+                                      '${'Plate Number'.tr()}: ${policy.plateNumber}',
                                       style: Theme.of(
                                         context,
                                       ).textTheme.bodySmall?.copyWith(
@@ -223,8 +223,6 @@ class PolicyCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                     ],
-
-                    // Coverage period and premium
                     Row(
                       children: [
                         Expanded(
@@ -234,7 +232,7 @@ class PolicyCard extends StatelessWidget {
                             ),
                             children: [
                               Text(
-                                AppLocalizations.of(context)!.coveragePeriod,
+                                'Coverage Period'.tr(),
                                 style: Theme.of(
                                   context,
                                 ).textTheme.bodySmall?.copyWith(
@@ -261,7 +259,7 @@ class PolicyCard extends StatelessWidget {
                             ),
                             children: [
                               Text(
-                                AppLocalizations.of(context)!.premiumAmount,
+                                'Premium'.tr(),
                                 style: Theme.of(
                                   context,
                                 ).textTheme.bodySmall?.copyWith(
@@ -288,10 +286,7 @@ class PolicyCard extends StatelessWidget {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 12),
-
-                    // Endorsements count (if any)
                     if (policy.endorsements != null &&
                         policy.endorsements!.isNotEmpty) ...[
                       Container(
@@ -304,11 +299,81 @@ class PolicyCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '${policy.endorsements!.length} ${AppLocalizations.of(context)!.endorsements}',
+                          '${policy.endorsements!.length} ${'Requests'.tr()}',
                           style: TextStyle(
                             color: themeProvider.primaryColor,
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (policy.productType == 'Medical' &&
+                        policy.sponsorId != null &&
+                        policy.sponsorId!.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.productMedical.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Ionicons.person,
+                              size: 14,
+                              color: AppColors.productMedical,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${'Sponsor No'.tr()}: ${policy.sponsorId}',
+                              style: TextStyle(
+                                color: AppColors.productMedical,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (policy.productType == 'Motor' &&
+                        policy.isRenewal == true &&
+                        policy.vehSequenceNo != null &&
+                        policy.vehSequenceNo!.isNotEmpty &&
+                        policy.policyNo != null &&
+                        policy.policyNo!.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            final motorProvider =
+                                Provider.of<MotorInsuranceProvider>(
+                                  context,
+                                  listen: false,
+                                );
+                            motorProvider.clear();
+                            motorProvider.startRenewalFlow(
+                              policy.policyNo!,
+                              policy.vehSequenceNo!,
+                            );
+                            context.go('/motor-registration');
+                          },
+                          icon: const Icon(Ionicons.refresh, size: 18),
+                          label: Text('Renew Policy'.tr()),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: themeProvider.primaryColor,
+                            foregroundColor: AppColors.background,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                         ),
                       ),
@@ -322,14 +387,15 @@ class PolicyCard extends StatelessWidget {
       },
     );
   }
-
   Color _getProductTypeColor(ThemeProvider themeProvider) {
     switch (policy.productType?.toLowerCase()) {
       case 'motor':
         if (policy.policyType?.toLowerCase().contains('comprehensive') ==
             true) {
           return AppColors.productMotorComprehensive;
-        } else if (policy.policyType?.toLowerCase().contains('third party') ==
+        } else if (policy.policyType?.toLowerCase().contains(
+              'third party'.tr(),
+            ) ==
             true) {
           return AppColors.productMotorThirdParty;
         } else if (policy.policyType?.toLowerCase().contains('leasing') ==
@@ -341,11 +407,13 @@ class PolicyCard extends StatelessWidget {
         return AppColors.productTravel;
       case 'medmal':
         return AppColors.productMedical;
+      case 'domestichelper':
+      case 'domestic helper':
+        return AppColors.productDomesticHelper;
       default:
         return themeProvider.primaryColor;
     }
   }
-
   IconData _getProductTypeIcon() {
     switch (policy.productType?.toLowerCase()) {
       case 'motor':
@@ -354,24 +422,30 @@ class PolicyCard extends StatelessWidget {
         return Ionicons.airplane;
       case 'medmal':
         return Ionicons.medical;
+      case 'domestichelper':
+      case 'domestic helper':
+        return Ionicons.person;
       default:
         return Ionicons.document;
     }
   }
-
   String _getProductTypeLabel() {
     switch (policy.productType?.toLowerCase()) {
       case 'motor':
-        return 'Motor';
+        return 'Motor'.tr();
       case 'travel':
-        return 'Travel';
+        return 'Travel'.tr();
       case 'medmal':
-        return 'Medical';
+        return 'Medmal'.tr();
+      case 'medical':
+        return 'Medical'.tr();
+      case 'domestichelper':
+      case 'domestic helper':
+        return 'Domestic Helper'.tr();
       default:
-        return policy.productType ?? 'Policy';
+        return policy.productType ?? 'Policy'.tr();
     }
   }
-
   Color _getStatusColor() {
     switch (policy.status?.toLowerCase()) {
       case 'active':
@@ -384,17 +458,16 @@ class PolicyCard extends StatelessWidget {
         return AppColors.statusExpired;
     }
   }
-
   String _getStatusLabel() {
     switch (policy.status?.toLowerCase()) {
       case 'active':
-        return 'Active';
+        return 'Active'.tr();
       case 'expired':
-        return 'Expired';
+        return 'Expired'.tr();
       case 'cancelled':
-        return 'Cancelled';
+        return 'Cancelled'.tr();
       default:
-        return policy.status ?? 'Unknown';
+        return policy.status ?? 'Unknown'.tr();
     }
   }
 }

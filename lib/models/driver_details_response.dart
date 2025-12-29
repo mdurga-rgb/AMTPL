@@ -1,23 +1,18 @@
+import 'package:easy_localization/easy_localization.dart';
 class DriverDetailsResponse {
   final bool success;
   final String? message;
   final DriverDetailsData? data;
   final String? error;
-
   DriverDetailsResponse({
     required this.success,
     this.message,
     this.data,
     this.error,
   });
-
   factory DriverDetailsResponse.fromJson(Map<String, dynamic> json) {
-    print('🔍 [DRIVER_DETAILS_RESPONSE] Parsing JSON: $json');
-
-    // Handle the actual API response format
     bool success = false;
     String? error;
-
     if (json.containsKey('St')) {
       final status = json['St'];
       if (status is Map<String, dynamic>) {
@@ -25,8 +20,8 @@ class DriverDetailsResponse {
         if (statusCode == 'S' || statusCode == 'Success') {
           success = true;
         } else {
-          success = true; // Allow data extraction even with error status
-          error = status['StatusDesc'] ?? 'API Warning';
+          success = false;
+          error = status['StatusDesc'] ?? status['StatusDescAr'] ?? 'Driver not found'.tr();
         }
       }
     } else {
@@ -35,36 +30,22 @@ class DriverDetailsResponse {
       } else if (json.containsKey('isSuccess')) {
         success = json['isSuccess'] ?? false;
       } else {
-        success = true; // Assume success if we have data
+        success = true;
       }
     }
-
     if (!success) {
-      error = error ?? json['error'] ?? json['message'] ?? 'Unknown error';
+      error = error ?? json['error'] ?? json['message'] ?? 'Unknown error'.tr();
     }
-
-    // Try to get data from different possible locations
     Map<String, dynamic>? dataJson;
-
-    // Check for DriverInfo field (most common structure)
     if (json.containsKey('DriverInfo') && json['DriverInfo'] != null) {
       dataJson = json['DriverInfo'];
-      print('🔍 [DRIVER_DETAILS_RESPONSE] Found DriverInfo field');
     } else if (json.containsKey('data') && json['data'] != null) {
       dataJson = json['data'];
-      print('🔍 [DRIVER_DETAILS_RESPONSE] Found data field');
     } else if (json.containsKey('result') && json['result'] != null) {
       dataJson = json['result'];
-      print('🔍 [DRIVER_DETAILS_RESPONSE] Found result field');
     } else if (success && json.isNotEmpty) {
       dataJson = json;
-      print('🔍 [DRIVER_DETAILS_RESPONSE] Using entire JSON');
     }
-
-    print(
-      '🔍 [DRIVER_DETAILS_RESPONSE] Using dataJson: ${dataJson?.keys.toList()}',
-    );
-
     return DriverDetailsResponse(
       success: success,
       message: json['message'],
@@ -76,7 +57,6 @@ class DriverDetailsResponse {
     );
   }
 }
-
 class DriverDetailsData {
   final String? driverId;
   final String? driverNameEng;
@@ -90,7 +70,9 @@ class DriverDetailsData {
   final String? mobileNo;
   final String? emailId;
   final String? address;
-
+  final String? driverAge;
+  final String? driverMaritalStatus;
+  final String? idCityCode;
   DriverDetailsData({
     this.driverId,
     this.driverNameEng,
@@ -104,20 +86,11 @@ class DriverDetailsData {
     this.mobileNo,
     this.emailId,
     this.address,
+    this.driverAge,
+    this.driverMaritalStatus,
+    this.idCityCode,
   });
-
   factory DriverDetailsData.fromJson(Map<String, dynamic> json) {
-    print('🔍 [DRIVER_DETAILS_DATA] ========== PARSING DATA ==========');
-    print('🔍 [DRIVER_DETAILS_DATA] All JSON keys: ${json.keys.toList()}');
-    print('🔍 [DRIVER_DETAILS_DATA] Full data: $json');
-
-    print('🔍 [DRIVER_DETAILS_DATA] Parsing with these field mappings:');
-    print('  - EnglishFullName: ${json['EnglishFullName']}');
-    print('  - ArabicFullName: ${json['ArabicFullName']}');
-    print('  - DateOfBirth: ${json['DateOfBirth']}');
-    print('  - NationalityCode: ${json['NationalityCode']}');
-    print('  - Gender: ${json['Gender']}');
-
     return DriverDetailsData(
       driverId: json['DriverId']?.toString() ?? json['driverId']?.toString(),
       driverNameEng:
@@ -145,6 +118,9 @@ class DriverDetailsData {
       mobileNo: json['MobileNo']?.toString() ?? json['Mobile']?.toString(),
       emailId: json['EmailId']?.toString() ?? json['Email']?.toString(),
       address: json['Address']?.toString(),
+      driverAge: json['DriverAge']?.toString(),
+      driverMaritalStatus: json['DriverMaritalStatus']?.toString(),
+      idCityCode: json['IDCityCode']?.toString(),
     );
   }
 }

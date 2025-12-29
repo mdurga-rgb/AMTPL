@@ -2,34 +2,31 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ionicons/ionicons.dart';
+import 'package:easy_localization/easy_localization.dart';
 import '../core/providers/hero_slideshow_provider.dart';
+import '../core/providers/language_provider.dart';
 import '../models/hero_slide_model.dart';
 import '../config/theme.dart';
 import '../lightweight_image_widget.dart';
-
 class HeroSlideshowWidget extends StatefulWidget {
   final double? height;
   final bool showControls;
   final bool showIndicators;
-
   const HeroSlideshowWidget({
     super.key,
     this.height,
     this.showControls = true,
     this.showIndicators = true,
   });
-
   @override
   State<HeroSlideshowWidget> createState() => _HeroSlideshowWidgetState();
 }
-
 class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
     with TickerProviderStateMixin {
   late PageController _pageController;
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
   Timer? _autoPlayTimer;
-
   @override
   void initState() {
     super.initState();
@@ -42,7 +39,6 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
       CurvedAnimation(parent: _fadeController, curve: Curves.easeInOut),
     );
   }
-
   @override
   void dispose() {
     _pageController.dispose();
@@ -50,27 +46,20 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
     _autoPlayTimer?.cancel();
     super.dispose();
   }
-
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (context) => HeroSlideshowProvider(),
-      child: Consumer<HeroSlideshowProvider>(
-        builder: (context, provider, child) {
-          if (provider.isLoading) {
-            return _buildLoadingState();
-          }
-
-          if (!provider.hasSlides) {
-            return _buildEmptyState();
-          }
-
-          return _buildSlideshow(provider);
-        },
-      ),
+    return Consumer<HeroSlideshowProvider>(
+      builder: (context, provider, child) {
+        if (provider.isLoading) {
+          return _buildLoadingState();
+        }
+        if (!provider.hasSlides) {
+          return _buildEmptyState();
+        }
+        return _buildSlideshow(provider);
+      },
     );
   }
-
   Widget _buildLoadingState() {
     return SizedBox(
       height: widget.height,
@@ -79,13 +68,10 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
           color: Colors.grey.shade100,
           borderRadius: BorderRadius.circular(16),
         ),
-        child: const Center(
-          child: CircularProgressIndicator(),
-        ),
+        child: const Center(child: CircularProgressIndicator()),
       ),
     );
   }
-
   Widget _buildEmptyState() {
     return SizedBox(
       height: widget.height,
@@ -106,10 +92,10 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
               ),
               const SizedBox(height: 16),
               Text(
-                'No slides available',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: Colors.grey.shade600,
-                ),
+                'No slides available'.tr(),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(color: Colors.grey.shade600),
               ),
             ],
           ),
@@ -117,7 +103,6 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
       ),
     );
   }
-
   Widget _buildSlideshow(HeroSlideshowProvider provider) {
     return GestureDetector(
       onTap: () {
@@ -127,21 +112,14 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
       },
       child: Stack(
         children: [
-          // Slides
           _buildPageView(provider),
-          
-          // Controls Overlay
-          if (widget.showControls)
-            _buildControlsOverlay(provider),
-          
-          // Indicators
+          if (widget.showControls) _buildControlsOverlay(provider),
           if (widget.showIndicators && provider.activeSlides.length > 1)
             _buildIndicators(provider),
         ],
       ),
     );
   }
-
   Widget _buildPageView(HeroSlideshowProvider provider) {
     return SizedBox(
       height: widget.height,
@@ -159,7 +137,6 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
       ),
     );
   }
-
   Widget _buildSlide(HeroSlideModel slide) {
     return Container(
       decoration: BoxDecoration(
@@ -177,7 +154,6 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Background Image
             if (slide.imageUrl != null)
               LightweightImageWidget(
                 imagePath: slide.imageUrl!,
@@ -194,9 +170,7 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
                     ),
                   ),
                   child: const Center(
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                    ),
+                    child: CircularProgressIndicator(color: Colors.white),
                   ),
                 ),
               )
@@ -213,22 +187,15 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
                   ),
                 ),
               ),
-            
-            // Overlay
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    Colors.black.withOpacity(0.7),
-                  ],
+                  colors: [Colors.transparent, Colors.black.withOpacity(0.7)],
                 ),
               ),
             ),
-            
-            // Content
             Positioned(
               left: 24,
               right: 24,
@@ -237,33 +204,57 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    slide.title,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      shadows: [
-                        const Shadow(
-                          offset: Offset(0, 2),
-                          blurRadius: 4,
-                          color: Colors.black54,
+                  Consumer<LanguageProvider>(
+                    builder: (context, languageProvider, child) {
+                      final displayTitle =
+                          languageProvider.isArabic &&
+                                  slide.titleAr != null &&
+                                  slide.titleAr!.isNotEmpty
+                              ? slide.titleAr!
+                              : slide.title;
+                      return Text(
+                        displayTitle,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.headlineMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          shadows: [
+                            const Shadow(
+                              offset: Offset(0, 2),
+                              blurRadius: 4,
+                              color: Colors.black54,
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    slide.subtitle,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Colors.white.withOpacity(0.9),
-                      shadows: [
-                        const Shadow(
-                          offset: Offset(0, 1),
-                          blurRadius: 2,
-                          color: Colors.black54,
+                  Consumer<LanguageProvider>(
+                    builder: (context, languageProvider, child) {
+                      final displaySubtitle =
+                          languageProvider.isArabic &&
+                                  slide.subtitleAr != null &&
+                                  slide.subtitleAr!.isNotEmpty
+                              ? slide.subtitleAr!
+                              : slide.subtitle;
+                      return Text(
+                        displaySubtitle,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.titleMedium?.copyWith(
+                          color: Colors.white.withOpacity(0.9),
+                          shadows: [
+                            const Shadow(
+                              offset: Offset(0, 1),
+                              blurRadius: 2,
+                              color: Colors.black54,
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -273,7 +264,6 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
       ),
     );
   }
-
   Widget _buildControlsOverlay(HeroSlideshowProvider provider) {
     return AnimatedBuilder(
       animation: _fadeAnimation,
@@ -284,9 +274,7 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
             height: widget.height,
             child: Stack(
               children: [
-                // Navigation Arrows
                 if (provider.activeSlides.length > 1) ...[
-                  // Previous Button
                   Positioned(
                     left: 16,
                     top: 0,
@@ -304,8 +292,6 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
                       ),
                     ),
                   ),
-                  
-                  // Next Button
                   Positioned(
                     right: 16,
                     top: 0,
@@ -324,15 +310,14 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
                     ),
                   ),
                 ],
-                
-                // Play/Pause Button
                 Positioned(
                   top: 16,
                   right: 16,
                   child: _buildControlButton(
-                    icon: provider.isAutoPlaying
-                        ? Ionicons.pause_outline
-                        : Ionicons.play_outline,
+                    icon:
+                        provider.isAutoPlaying
+                            ? Ionicons.pause_outline
+                            : Ionicons.play_outline,
                     onPressed: () {
                       if (provider.isAutoPlaying) {
                         provider.pauseAutoPlay();
@@ -351,7 +336,6 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
       },
     );
   }
-
   Widget _buildControlButton({
     required IconData icon,
     required VoidCallback onPressed,
@@ -366,15 +350,10 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
       ),
       child: IconButton(
         onPressed: onPressed,
-        icon: Icon(
-          icon,
-          color: Colors.white,
-          size: 24,
-        ),
+        icon: Icon(icon, color: Colors.white, size: 24),
       ),
     );
   }
-
   Widget _buildIndicators(HeroSlideshowProvider provider) {
     return Positioned(
       bottom: 16,
@@ -390,19 +369,18 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
             height: 8,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: index == provider.currentSlideIndex
-                  ? Colors.white
-                  : Colors.white.withOpacity(0.4),
+              color:
+                  index == provider.currentSlideIndex
+                      ? Colors.white
+                      : Colors.white.withOpacity(0.4),
             ),
           ),
         ),
       ),
     );
   }
-
   void _startAutoPlay(HeroSlideshowProvider provider) {
     _stopAutoPlay();
-    
     if (provider.isAutoPlaying && provider.hasSlides) {
       final currentSlide = provider.currentSlide;
       if (currentSlide != null) {
@@ -421,16 +399,21 @@ class _HeroSlideshowWidgetState extends State<HeroSlideshowWidget>
       }
     }
   }
-
   void _stopAutoPlay() {
     _autoPlayTimer?.cancel();
     _autoPlayTimer = null;
   }
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final provider = Provider.of<HeroSlideshowProvider>(context, listen: false);
-    _startAutoPlay(provider);
+    if (mounted) {
+      final provider = Provider.of<HeroSlideshowProvider>(
+        context,
+        listen: false,
+      );
+      if (_autoPlayTimer == null) {
+        _startAutoPlay(provider);
+      }
+    }
   }
 }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../l10n/app_localizations.dart';
+import 'package:go_router/go_router.dart';
 import '../core/providers/language_provider.dart';
 import '../core/providers/auth_provider.dart';
 import '../core/providers/theme_provider.dart';
@@ -8,23 +8,22 @@ import '../core/providers/motor_quote_provider.dart';
 import '../config/theme.dart';
 import '../core/utils/rtl_helper.dart';
 import '../core/utils/navigation_helper.dart';
+import '../core/utils/form_helper.dart';
+import '../widgets/language_toggle_button.dart';
 import 'widgets/step_progress_indicator.dart';
 import 'widgets/custom_dropdown.dart';
 import 'widgets/quote_summary_card.dart';
-
+import 'package:easy_localization/easy_localization.dart';
 class MotorQuoteScreen extends StatefulWidget {
   const MotorQuoteScreen({super.key});
-
   @override
   State<MotorQuoteScreen> createState() => _MotorQuoteScreenState();
 }
-
 class _MotorQuoteScreenState extends State<MotorQuoteScreen>
     with TickerProviderStateMixin {
   late AnimationController _pageController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
-
   @override
   void initState() {
     super.initState();
@@ -42,28 +41,22 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
       CurvedAnimation(parent: _pageController, curve: Curves.easeOutCubic),
     );
     _pageController.forward();
-
-    // Load dropdown data when screen initializes
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadDropdownData();
     });
   }
-
   @override
   void dispose() {
     _pageController.dispose();
     super.dispose();
   }
-
   void _loadDropdownData() {
     final motorProvider = Provider.of<MotorQuoteProvider>(
       context,
       listen: false,
     );
-
     motorProvider.loadDropdownData();
   }
-
   void _nextStep() {
     final motorProvider = Provider.of<MotorQuoteProvider>(
       context,
@@ -74,7 +67,6 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
       _pageController.forward(from: 0);
     }
   }
-
   void _previousStep() {
     final motorProvider = Provider.of<MotorQuoteProvider>(
       context,
@@ -83,27 +75,24 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
     motorProvider.previousStep();
     _pageController.forward(from: 0);
   }
-
   void _submitQuote() async {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final motorProvider = Provider.of<MotorQuoteProvider>(
       context,
       listen: false,
     );
-
     final success = await motorProvider.submitQuote(
       regNo: authProvider.user?.regno ?? '',
       insuredIdNo: authProvider.user?.identityNo ?? '',
     );
-
     if (mounted) {
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Quote submitted successfully!'),
+            content: Text('Quote submitted successfully!'.tr()),
             backgroundColor: AppColors.success,
             action: SnackBarAction(
-              label: 'OK',
+              label: 'OK'.tr(),
               textColor: AppColors.background,
               onPressed: () => NavigationHelper.safePop(context),
             ),
@@ -113,7 +102,7 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              motorProvider.errorMessage ?? 'Failed to submit quote',
+              motorProvider.errorMessage ?? 'Failed to submit quote'.tr(),
             ),
             backgroundColor: AppColors.error,
           ),
@@ -121,45 +110,54 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
       }
     }
   }
-
   @override
   Widget build(BuildContext context) {
     return Consumer3<LanguageProvider, AuthProvider, ThemeProvider>(
       builder: (context, languageProvider, authProvider, themeProvider, child) {
         return Directionality(
           textDirection: languageProvider.textDirection,
-          child: Scaffold(
-            backgroundColor: AppColors.background,
-            appBar: AppBar(
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, result) {
+              if (!didPop) {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/dashboard');
+                }
+              }
+            },
+            child: Scaffold(
               backgroundColor: AppColors.background,
-              elevation: 0,
-              title: Text(AppLocalizations.of(context)!.motorInsurance),
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () => NavigationHelper.safePop(context),
+              appBar: AppBar(
+                backgroundColor: AppColors.background,
+                elevation: 0,
+                title: Text('Motor Insurance'.tr()),
+                leading: IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: () => NavigationHelper.safePop(context),
+                ),
+                actions: [LanguageToggleButton()],
               ),
-            ),
             body: SafeArea(
               bottom: true,
               child: Consumer<MotorQuoteProvider>(
                 builder: (context, motorProvider, child) {
                   return Column(
                   children: [
-                    // Step Progress Indicator
                     Padding(
                       padding: const EdgeInsets.all(16),
                       child: StepIndicator(
                         currentStep: motorProvider.currentStep,
                         totalSteps: motorProvider.totalSteps,
                         stepTitles: [
-                          AppLocalizations.of(context)!.vehicleInfo,
-                          AppLocalizations.of(context)!.ownerInfo,
-                          AppLocalizations.of(context)!.coverage,
-                          AppLocalizations.of(context)!.summary,
+                          'Vehicle Information'.tr(),
+                          'Owner Information'.tr(),
+                          'Coverage'.tr(),
+                          'Summary'.tr(),
                         ],
                       ),
                     ),
-                    // Content
                     Expanded(
                       child: AnimatedBuilder(
                         animation: _pageController,
@@ -174,19 +172,18 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
                         },
                       ),
                     ),
-                    // Navigation Buttons
                     _buildNavigationButtons(motorProvider),
                   ],
                 );
                 },
               ),
             ),
+            ),
           ),
         );
       },
     );
   }
-
   Widget _buildStepContent(MotorQuoteProvider motorProvider) {
     switch (motorProvider.currentStep) {
       case 0:
@@ -201,7 +198,6 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
         return _buildVehicleInfoStep(motorProvider);
     }
   }
-
   Widget _buildVehicleInfoStep(MotorQuoteProvider motorProvider) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -209,90 +205,91 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
         crossAxisAlignment: RtlHelper.getCrossAxisAlignment(context),
         children: [
           _buildSectionHeader(
-            AppLocalizations.of(context)!.vehicleInfo,
+            'Vehicle Information'.tr(),
             Icons.directions_car,
           ),
           const SizedBox(height: 24),
-          // Vehicle Make
           CustomDropdown(
             items: motorProvider.makes,
             selectedValue: motorProvider.selectedMakeCode,
-            label: '${AppLocalizations.of(context)!.vehicleMake} *',
-            hint: AppLocalizations.of(context)!.selectMake,
+            label: 'Vehicle Make'.tr(),
+            hint: 'Select vehicle make'.tr(),
             isLoading: motorProvider.isLoading,
+            isRequired: true,
             onChanged: motorProvider.setSelectedMake,
             language: Provider.of<LanguageProvider>(context).language,
           ),
           const SizedBox(height: 16),
-          // Vehicle Model
           CustomDropdown(
             items: motorProvider.filteredModels,
             selectedValue: motorProvider.selectedModelCode,
-            label: '${AppLocalizations.of(context)!.vehicleModel} *',
-            hint: AppLocalizations.of(context)!.selectModel,
+            label: 'Vehicle Model'.tr(),
+            hint: 'Select vehicle model'.tr(),
             isLoading: motorProvider.isLoading,
             isEnabled: motorProvider.selectedMakeCode != null,
+            isRequired: true,
             onChanged: motorProvider.setSelectedModel,
             language: Provider.of<LanguageProvider>(context).language,
           ),
           const SizedBox(height: 16),
-          // Manufacturing Year
           CustomDropdown(
             items: motorProvider.years,
             selectedValue: motorProvider.selectedYear,
-            label: '${AppLocalizations.of(context)!.manufacturingYear} *',
-            hint: AppLocalizations.of(context)!.selectYear,
+            label: 'Manufacturing Year'.tr(),
+            hint: 'Select Year'.tr(),
             isLoading: motorProvider.isLoading,
+            isRequired: true,
             onChanged: motorProvider.setSelectedYear,
             language: Provider.of<LanguageProvider>(context).language,
           ),
           const SizedBox(height: 16),
-          // Body Type
           CustomDropdown(
             items: motorProvider.bodyTypes,
             selectedValue: motorProvider.selectedBodyTypeCode,
-            label: '${AppLocalizations.of(context)!.bodyType} *',
-            hint: AppLocalizations.of(context)!.selectBodyType,
+            label: 'Body Type'.tr(),
+            hint: 'Select Body Type'.tr(),
             isLoading: motorProvider.isLoading,
+            isRequired: true,
             onChanged: motorProvider.setSelectedBodyType,
             language: Provider.of<LanguageProvider>(context).language,
           ),
           const SizedBox(height: 16),
-          // Usage Type
           CustomDropdown(
             items: motorProvider.usageTypes,
             selectedValue: motorProvider.selectedUsageTypeCode,
-            label: '${AppLocalizations.of(context)!.usageType} *',
-            hint: AppLocalizations.of(context)!.selectUsageType,
+            label: 'Usage Type'.tr(),
+            hint: 'Select Usage Type'.tr(),
             isLoading: motorProvider.isLoading,
+            isRequired: true,
             onChanged: motorProvider.setSelectedUsageType,
             language: Provider.of<LanguageProvider>(context).language,
           ),
           const SizedBox(height: 24),
-          // Plate Number
           TextFormField(
             initialValue: motorProvider.plateNumber,
             onChanged: motorProvider.setPlateNumber,
             decoration: InputDecoration(
-              labelText: '${AppLocalizations.of(context)!.plateNumber} *',
-              hintText: AppLocalizations.of(context)!.enterPlateNumber,
+              label: FormHelper.buildRequiredLabel(
+                context,
+                'Plate Number'.tr(),
+              ),
+              hintText: 'Enter plate number'.tr(),
               prefixIcon: const Icon(Icons.confirmation_number),
             ),
             validator: (value) {
               if (value == null || value.isEmpty) {
-                return AppLocalizations.of(context)!.plateNumberRequired;
+                return 'Plate number is required'.tr();
               }
               return null;
             },
           ),
           const SizedBox(height: 16),
-          // Chassis Number (Optional)
           TextFormField(
             initialValue: motorProvider.chassisNumber,
             onChanged: motorProvider.setChassisNumber,
             decoration: InputDecoration(
-              labelText: AppLocalizations.of(context)!.chassisNumber,
-              hintText: AppLocalizations.of(context)!.enterChassisNumber,
+              labelText: 'Chassis Number'.tr(),
+              hintText: 'Enter chassis number'.tr(),
               prefixIcon: const Icon(Icons.fingerprint),
             ),
           ),
@@ -300,40 +297,37 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
       ),
     );
   }
-
   Widget _buildOwnerInfoStep(MotorQuoteProvider motorProvider) {
     final authProvider = Provider.of<AuthProvider>(context);
     final user = authProvider.user;
-
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: RtlHelper.getCrossAxisAlignment(context),
         children: [
           _buildSectionHeader(
-            AppLocalizations.of(context)!.ownerInfo,
+            'Owner Information'.tr(),
             Icons.person,
           ),
           const SizedBox(height: 24),
-          // Pre-filled user information
-          _buildInfoCard(AppLocalizations.of(context)!.personalInfo, [
+          _buildInfoCard('Personal Information'.tr(), [
             _buildInfoRow(
-              AppLocalizations.of(context)!.name,
+              'Name'.tr(),
               user?.displayName,
             ),
             _buildInfoRow(
-              AppLocalizations.of(context)!.identityNo,
+              'Identity Number'.tr(),
               user?.identityNo,
             ),
             _buildInfoRow(
-              AppLocalizations.of(context)!.mobileNo,
+              'Mobile Number'.tr(),
               user?.mobileNo,
             ),
-            _buildInfoRow(AppLocalizations.of(context)!.emailId, user?.emailId),
+            _buildInfoRow('Email ID'.tr(), user?.emailId),
           ]),
           const SizedBox(height: 16),
           Text(
-            AppLocalizations.of(context)!.ownerInfoNote,
+            'Your information is pre-filled from your profile. Contact support if any details need to be updated.'.tr(),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: AppColors.textSecondary,
               fontStyle: FontStyle.italic,
@@ -343,7 +337,6 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
       ),
     );
   }
-
   Widget _buildCoverageStep(MotorQuoteProvider motorProvider) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -351,22 +344,20 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
         crossAxisAlignment: RtlHelper.getCrossAxisAlignment(context),
         children: [
           _buildSectionHeader(
-            AppLocalizations.of(context)!.coverageSelection,
+            'Coverage Selection'.tr(),
             Icons.security,
           ),
           const SizedBox(height: 24),
-          // Coverage Type
           CustomDropdown(
             items: motorProvider.coverageTypes,
             selectedValue: motorProvider.selectedCoverageType,
-            label: AppLocalizations.of(context)!.coverageType,
-            hint: AppLocalizations.of(context)!.selectCoverageType,
+            label: 'Coverage Type'.tr(),
+            hint: 'Select Coverage Type'.tr(),
             isLoading: motorProvider.isLoading,
             onChanged: motorProvider.setSelectedCoverageType,
             language: Provider.of<LanguageProvider>(context).language,
           ),
           const SizedBox(height: 24),
-          // Deductible
           TextFormField(
             initialValue: motorProvider.deductible?.toString(),
             onChanged: (value) {
@@ -375,18 +366,17 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
             },
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
-              labelText: AppLocalizations.of(context)!.deductible,
-              hintText: AppLocalizations.of(context)!.enterDeductible,
+              labelText: 'Deductible'.tr(),
+              hintText: 'Enter deductible amount'.tr(),
               prefixIcon: const Icon(Icons.attach_money),
               suffixText: 'SAR',
             ),
           ),
           const SizedBox(height: 24),
-          // Additional Coverage
           SwitchListTile(
-            title: Text(AppLocalizations.of(context)!.additionalCoverage),
+            title: Text('Additional Coverage'.tr()),
             subtitle: Text(
-              AppLocalizations.of(context)!.additionalCoverageDesc,
+              'Add extra protection for your vehicle'.tr(),
             ),
             value: motorProvider.hasAdditionalCoverage,
             onChanged: motorProvider.setHasAdditionalCoverage,
@@ -400,8 +390,8 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
               maxLines: 3,
               decoration: InputDecoration(
                 labelText:
-                    AppLocalizations.of(context)!.additionalCoverageDetails,
-                hintText: AppLocalizations.of(context)!.enterAdditionalDetails,
+                    'Additional Coverage Details'.tr(),
+                hintText: 'Enter additional coverage details'.tr(),
               ),
             ),
           ],
@@ -409,7 +399,6 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
       ),
     );
   }
-
   Widget _buildSummaryStep(MotorQuoteProvider motorProvider) {
     return SingleChildScrollView(
       child: QuoteSummaryCard(
@@ -437,7 +426,6 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
       ),
     );
   }
-
   Widget _buildSectionHeader(String title, IconData icon) {
     return Row(
       children: [
@@ -453,7 +441,6 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
       ],
     );
   }
-
   Widget _buildInfoCard(String title, List<Widget> children) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -478,7 +465,6 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
       ),
     );
   }
-
   Widget _buildInfoRow(String label, String? value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -513,10 +499,14 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
       ),
     );
   }
-
   Widget _buildNavigationButtons(MotorQuoteProvider motorProvider) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 16,
+        bottom: 16 + MediaQuery.of(context).viewPadding.bottom,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.border)),
@@ -527,7 +517,7 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
             Expanded(
               child: OutlinedButton(
                 onPressed: _previousStep,
-                child: Text(AppLocalizations.of(context)!.previous),
+                child: Text('Previous'.tr()),
               ),
             ),
           if (motorProvider.currentStep > 0) const SizedBox(width: 16),
@@ -549,12 +539,12 @@ class _MotorQuoteScreenState extends State<MotorQuoteScreen>
                                   ),
                                 ),
                               )
-                              : Text(AppLocalizations.of(context)!.submitQuote),
+                              : Text('Submit Quote'.tr()),
                     )
                     : ElevatedButton(
                       onPressed:
                           motorProvider.canProceedToNextStep ? _nextStep : null,
-                      child: Text(AppLocalizations.of(context)!.next),
+                      child: Text('Next'.tr()),
                     ),
           ),
         ],

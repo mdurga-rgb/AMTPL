@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ionicons/ionicons.dart';
-import '../../l10n/app_localizations.dart';
 import '../../core/providers/theme_provider.dart';
 import '../../core/utils/rtl_helper.dart';
 import '../../config/theme.dart';
-
+import 'package:easy_localization/easy_localization.dart';
 class PolicyFilterChips extends StatelessWidget {
   final String selectedStatus;
   final String selectedProductType;
   final List<String> availableProductTypes;
   final Function(String) onStatusChanged;
   final Function(String) onProductTypeChanged;
-
+  final bool isQuotationsContext;
   const PolicyFilterChips({
     super.key,
     required this.selectedStatus,
@@ -20,8 +19,8 @@ class PolicyFilterChips extends StatelessWidget {
     required this.availableProductTypes,
     required this.onStatusChanged,
     required this.onProductTypeChanged,
+    this.isQuotationsContext = false,
   });
-
   @override
   Widget build(BuildContext context) {
     return Consumer<ThemeProvider>(
@@ -29,20 +28,19 @@ class PolicyFilterChips extends StatelessWidget {
         return Column(
           crossAxisAlignment: RtlHelper.getCrossAxisAlignment(context),
           children: [
-            // Status filter chips
             _buildFilterSection(
               context,
-              AppLocalizations.of(context)!.policyStatus,
+              'Status'.tr(),
               [
                 _FilterChip(
-                  label: AppLocalizations.of(context)!.allPolicies,
+                  label: isQuotationsContext ? 'All Quotations'.tr() : 'All Policies'.tr(),
                   value: 'All',
                   isSelected: selectedStatus == 'All',
                   onSelected: () => onStatusChanged('All'),
                   themeProvider: themeProvider,
                 ),
                 _FilterChip(
-                  label: AppLocalizations.of(context)!.activePolicies,
+                  label: 'Active'.tr(),
                   value: 'Active',
                   isSelected: selectedStatus == 'Active',
                   onSelected: () => onStatusChanged('Active'),
@@ -50,7 +48,7 @@ class PolicyFilterChips extends StatelessWidget {
                   color: AppColors.statusActive,
                 ),
                 _FilterChip(
-                  label: AppLocalizations.of(context)!.expiredPolicies,
+                  label: 'Expired'.tr(),
                   value: 'Expired',
                   isSelected: selectedStatus == 'Expired',
                   onSelected: () => onStatusChanged('Expired'),
@@ -58,7 +56,7 @@ class PolicyFilterChips extends StatelessWidget {
                   color: AppColors.statusExpired,
                 ),
                 _FilterChip(
-                  label: AppLocalizations.of(context)!.cancelledPolicies,
+                  label: 'Cancelled'.tr(),
                   value: 'Cancelled',
                   isSelected: selectedStatus == 'Cancelled',
                   onSelected: () => onStatusChanged('Cancelled'),
@@ -67,16 +65,13 @@ class PolicyFilterChips extends StatelessWidget {
                 ),
               ],
             ),
-
             const SizedBox(height: 16),
-
-            // Product type filter chips
             _buildFilterSection(
               context,
-              AppLocalizations.of(context)!.policyType,
+              isQuotationsContext ? 'Quotation Type'.tr() : 'Policy Type'.tr(),
               [
                 _FilterChip(
-                  label: AppLocalizations.of(context)!.allPolicies,
+                  label: isQuotationsContext ? 'All Quotations'.tr() : 'All Policies'.tr(),
                   value: 'All',
                   isSelected: selectedProductType == 'All',
                   onSelected: () => onProductTypeChanged('All'),
@@ -84,7 +79,7 @@ class PolicyFilterChips extends StatelessWidget {
                 ),
                 if (availableProductTypes.contains('Motor'))
                   _FilterChip(
-                    label: AppLocalizations.of(context)!.motorPolicies,
+                    label: 'Motor'.tr(),
                     value: 'Motor',
                     isSelected: selectedProductType == 'Motor',
                     onSelected: () => onProductTypeChanged('Motor'),
@@ -94,7 +89,7 @@ class PolicyFilterChips extends StatelessWidget {
                   ),
                 if (availableProductTypes.contains('Travel'))
                   _FilterChip(
-                    label: AppLocalizations.of(context)!.travelPolicies,
+                    label: 'Travel'.tr(),
                     value: 'Travel',
                     isSelected: selectedProductType == 'Travel',
                     onSelected: () => onProductTypeChanged('Travel'),
@@ -102,15 +97,43 @@ class PolicyFilterChips extends StatelessWidget {
                     color: AppColors.productTravel,
                     icon: Ionicons.airplane,
                   ),
-                if (availableProductTypes.contains('Medmal'))
+                _FilterChip(
+                  label: 'Medical'.tr(),
+                  value: 'Medical',
+                  isSelected: selectedProductType == 'Medical',
+                  onSelected: () => onProductTypeChanged('Medical'),
+                  themeProvider: themeProvider,
+                  color: AppColors.productMedical,
+                  icon: Ionicons.medical,
+                ),
+                _FilterChip(
+                  label: 'Medmal'.tr(),
+                  value: 'Medmal',
+                  isSelected: selectedProductType == 'Medmal',
+                  onSelected: () => onProductTypeChanged('Medmal'),
+                  themeProvider: themeProvider,
+                  color: AppColors.productMedical,
+                  icon: Ionicons.medical,
+                ),
+                if (availableProductTypes.any((type) {
+                  final upper = type.toUpperCase();
+                  return upper == 'DOMESTICHELPER' ||
+                         upper == 'DOMESTIC HELPER' ||
+                         type == 'DOMESTICHELPER' ||
+                         type == 'DomesticHelper' ||
+                         type == 'Domestic Helper';
+                }))
                   _FilterChip(
-                    label: AppLocalizations.of(context)!.medmalPolicies,
-                    value: 'Medmal',
-                    isSelected: selectedProductType == 'Medmal',
-                    onSelected: () => onProductTypeChanged('Medmal'),
+                    label: 'Domestic Helper'.tr(),
+                    value: 'DOMESTICHELPER',
+                    isSelected: (selectedProductType.isNotEmpty && selectedProductType.toUpperCase() == 'DOMESTICHELPER') ||
+                        selectedProductType == 'DOMESTICHELPER' ||
+                        selectedProductType == 'DomesticHelper' ||
+                        selectedProductType == 'Domestic Helper',
+                    onSelected: () => onProductTypeChanged('DOMESTICHELPER'),
                     themeProvider: themeProvider,
-                    color: AppColors.productMedical,
-                    icon: Ionicons.medical,
+                    color: AppColors.productDomesticHelper,
+                    icon: Ionicons.person,
                   ),
               ],
             ),
@@ -119,7 +142,6 @@ class PolicyFilterChips extends StatelessWidget {
       },
     );
   }
-
   Widget _buildFilterSection(
     BuildContext context,
     String title,
@@ -127,6 +149,7 @@ class PolicyFilterChips extends StatelessWidget {
   ) {
     return Column(
       crossAxisAlignment: RtlHelper.getCrossAxisAlignment(context),
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           title,
@@ -134,14 +157,20 @@ class PolicyFilterChips extends StatelessWidget {
             fontWeight: FontWeight.w600,
             color: AppColors.textSecondary,
           ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: chips),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.start,
+          children: chips,
+        ),
       ],
     );
   }
 }
-
 class _FilterChip extends StatelessWidget {
   final String label;
   final String value;
@@ -150,7 +179,6 @@ class _FilterChip extends StatelessWidget {
   final ThemeProvider themeProvider;
   final Color? color;
   final IconData? icon;
-
   const _FilterChip({
     required this.label,
     required this.value,
@@ -160,25 +188,28 @@ class _FilterChip extends StatelessWidget {
     this.color,
     this.icon,
   });
-
   @override
   Widget build(BuildContext context) {
     final chipColor = color ?? themeProvider.primaryColor;
-
     return FilterChip(
       label: Row(
         mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 16, color: isSelected ? AppColors.background : chipColor),
+            Icon(icon, size: 14, color: isSelected ? AppColors.background : chipColor),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              color: isSelected ? AppColors.background : chipColor,
-              fontWeight: FontWeight.w500,
-              fontSize: 12,
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? AppColors.background : chipColor,
+                fontWeight: FontWeight.w500,
+                fontSize: 12,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
@@ -193,15 +224,9 @@ class _FilterChip extends StatelessWidget {
         width: 1,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.compact,
     );
   }
 }
-
-
-
-
-
-
-
-

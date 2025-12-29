@@ -1,19 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:easy_localization/easy_localization.dart';
 import '../../core/providers/language_provider.dart';
-
 class LanguageToggleButton extends StatefulWidget {
   const LanguageToggleButton({super.key});
-
   @override
   State<LanguageToggleButton> createState() => _LanguageToggleButtonState();
 }
-
 class _LanguageToggleButtonState extends State<LanguageToggleButton>
     with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _scaleAnimation;
-
   @override
   void initState() {
     super.initState();
@@ -21,7 +18,6 @@ class _LanguageToggleButtonState extends State<LanguageToggleButton>
       vsync: this,
       duration: const Duration(milliseconds: 300),
     );
-
     _scaleAnimation = Tween<double>(begin: 1.0, end: 0.95).animate(
       CurvedAnimation(
         parent: _animationController,
@@ -29,31 +25,25 @@ class _LanguageToggleButtonState extends State<LanguageToggleButton>
       ),
     );
   }
-
   @override
   void dispose() {
     _animationController.dispose();
     super.dispose();
   }
-
-  Future<void> _handleLanguageChange(LanguageProvider languageProvider) async {
+  Future<void> _handleLanguageChange(LanguageProvider languageProvider, BuildContext context) async {
     _animationController.forward();
-    
     if (languageProvider.isArabic) {
-      await languageProvider.setEnglish();
+      await languageProvider.setEnglish(context: context);
     } else {
-      await languageProvider.setArabic();
+      await languageProvider.setArabic(context: context);
     }
-    
     _animationController.reverse();
   }
-
   @override
   Widget build(BuildContext context) {
     return Consumer<LanguageProvider>(
       builder: (context, languageProvider, child) {
         final isArabic = languageProvider.isArabic;
-        
         return AnimatedBuilder(
           animation: _scaleAnimation,
           builder: (context, child) {
@@ -80,7 +70,7 @@ class _LanguageToggleButtonState extends State<LanguageToggleButton>
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTap: () => _handleLanguageChange(languageProvider),
+                    onTap: () => _handleLanguageChange(languageProvider, context),
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -102,7 +92,7 @@ class _LanguageToggleButtonState extends State<LanguageToggleButton>
                               );
                             },
                             child: Icon(
-                              isArabic ? Icons.language : Icons.translate,
+                              Icons.language,
                               key: ValueKey(isArabic),
                               color: Colors.white,
                               size: 20,
@@ -124,7 +114,7 @@ class _LanguageToggleButtonState extends State<LanguageToggleButton>
                               );
                             },
                             child: Text(
-                              isArabic ? 'EN' : 'ع',
+                              isArabic ? 'AR'.tr() : 'EN'.tr(),
                               key: ValueKey(isArabic),
                               style: const TextStyle(
                                 color: Colors.white,
@@ -146,5 +136,3 @@ class _LanguageToggleButtonState extends State<LanguageToggleButton>
     );
   }
 }
-
-
